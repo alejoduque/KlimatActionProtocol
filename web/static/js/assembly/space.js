@@ -422,6 +422,48 @@
             }
         },
 
+        // the group that keeps the space (ParaNarra, for example)
+        renderGroup: function () {
+            var _this = this, line = $("space-group"), config = this.config,
+                mine = config.groups || [];
+            line.textContent = "";
+            if (config.group) {
+                line.appendChild(document.createTextNode(
+                    interpolate(gettext("kept by %(group)s"), {group: config.group}, true)));
+            }
+            mine.forEach(function (group) {
+                line.appendChild(document.createTextNode(" "));
+                if (group.name === config.group) {
+                    var list = el("a", null, gettext("its spaces"));
+                    list.href = _this.urls.groupSpaces.replace("{id}", group.id);
+                    line.appendChild(list);
+                    line.appendChild(document.createTextNode(" "));
+                    line.appendChild(button("link", gettext("let go"), function () {
+                        _this.setGroup(null);
+                    }));
+                } else {
+                    line.appendChild(button("link",
+                        interpolate(gettext("keep under %(group)s"), {group: group.name}, true),
+                        function () {
+                            _this.setGroup(group);
+                        }));
+                }
+            });
+            line.hidden = !line.childNodes.length;
+        },
+
+        setGroup: function (group) {
+            var _this = this;
+            this.post(this.urls.group, {group: group ? group.id : null}).then(function (data) {
+                _this.config.group = data.group;
+                _this.config.canManage = _this.config.canManage || !!data.group;
+                _this.renderGroup();
+                _this.notify(data.group
+                    ? interpolate(gettext("The members of %(group)s keep this space now."), {group: data.group}, true)
+                    : gettext("No group keeps this space now."));
+            }).catch(this.fail.bind(this));
+        },
+
         // ------------------------------------------------------------ layout
 
         // The notes and the documents side by side (one above the other on
@@ -1195,6 +1237,21 @@
         bindLibrary: function () {
             var _this = this;
 
+            // who keeps the space also sees what was removed, to bring it back
+            if (this.config.canManage) {
+                var removed = el("label", "doc-removed-filter"), box = el("input");
+                box.type = "checkbox";
+                box.id = "library-removed";
+                removed.appendChild(box);
+                removed.appendChild(document.createTextNode(" " + gettext("removed documents")));
+                removed.title = gettext("Documents that someone removed. You can bring them back.");
+                document.querySelector(".doc-tools .filters").appendChild(removed);
+                box.addEventListener("change", function () {
+                    _this.loadLibrary();
+                });
+            }
+            this.renderGroup();
+
             ["library-search", "library-kind", "library-category", "library-session"].forEach(function (id) {
                 $(id).addEventListener("change", _this.loadLibrary.bind(_this));
             });
@@ -1236,6 +1293,9 @@
                 });
             if ($("library-session").checked && this.sessionId) {
                 parts.push("session=" + this.sessionId);
+            }
+            if ($("library-removed") && $("library-removed").checked) {
+                parts.push("removed=1");
             }
             var serial = this.librarySerial = (this.librarySerial || 0) + 1;
             return this.get(this.urls.items + (parts.length ? "?" + parts.join("&") : ""))
@@ -1300,7 +1360,8 @@
 
         docNode: function (item) {
             var _this = this, relation = this.relationOf(item.relation),
-                node = el("div", "doc-node t-" + (relation ? relation["class"] : "source"));
+                node = el("div", "doc-node t-" + (relation ? relation["class"] : "source") +
+                          (item.removed ? " is-removed" : ""));
             node.setAttribute("data-item", item.id);
             node.setAttribute("data-key", JSON.stringify(item));
             var label = el("button", "doc-rel link", relation ? relation.label : gettext("source"));
@@ -1397,7 +1458,21 @@
                  formatTime(item.created_at)].join(" :: ")));
             view.appendChild(head);
 
-            view.appendChild(this.relationPicker(item));
+            if (item.removed) {
+                var gone = el("p", "space-notice", gettext("This document was removed. Only who keeps the space sees it."));
+                gone.appendChild(document.createTextNode(" "));
+                gone.appendChild(button("", gettext("bring it back"), function () {
+                    _this.post(_this.urlFor("itemRestore", item.id)).then(function () {
+                        _this.announce("library");
+                        _this.notify(gettext("The document is back for everyone."));
+                        _this.loadLibrary();
+                        _this.openItem(item.id);
+                    }).catch(_this.fail.bind(_this));
+                }));
+                view.appendChild(gone);
+            } else {
+                view.appendChild(this.relationPicker(item));
+            }
 
             var actions = el("div", "document-actions");
             actions.appendChild(button("link", gettext("close"), function () {

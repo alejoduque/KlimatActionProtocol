@@ -5,6 +5,7 @@ import os
 import uuid
 
 from django.conf import settings
+from django.contrib.auth.models import Group
 from django.core.urlresolvers import reverse
 from django.db import models
 from django.db.models import Sum
@@ -61,6 +62,22 @@ def render_markdown(text):
     return markdown(text or u"", safe_mode="escape")
 
 
+def in_group(user, group_id):
+    """True when the user is a member of the group (a real account)."""
+    if not group_id or user.pk is None:
+        return False
+    return user.groups.filter(pk=group_id).exists()
+
+
+def groups_of(user):
+    """The groups that keep spaces, for a member of them."""
+    if user.pk is None:
+        return Group.objects.none()
+    if user.is_superuser:
+        return Group.objects.all()
+    return user.groups.all()
+
+
 def name_of(user, fallback=u""):
     if user is None:
         return fallback
@@ -77,6 +94,11 @@ class Space(models.Model):
     contention = models.ForeignKey(Contention, null=True, blank=True,
                                    on_delete=models.SET_NULL,
                                    related_name="spaces")
+    # a group (for example ParaNarra) whose members keep the space: they
+    # manage it and can bring back what was removed
+    group = models.ForeignKey(Group, null=True, blank=True,
+                              on_delete=models.SET_NULL,
+                              related_name="spaces")
     created_at = models.DateTimeField(default=now)
     # where anarlog delivers its events, apart from the link of the space
     hook_key = models.CharField(max_length=32, unique=True, default=new_token)
@@ -107,7 +129,9 @@ class Space(models.Model):
         self.save(update_fields=["token"])
 
     def can_manage(self, user):
-        return user.is_staff or user.pk == self.creator_id
+        if user.is_staff or (user.pk is not None and user.pk == self.creator_id):
+            return True
+        return in_group(user, self.group_id)
 
     def used_bytes(self):
         # removed files stay on the disk until staff purge them
@@ -227,6 +251,7 @@ class Item(models.Model):
             "suggested": json.loads(self.suggested or "[]"),
             "excerpt": self.body[:200],
             "relation": self.relation,
+            "removed": self.removed_at is not None,
             "created_at": self.created_at.isoformat(),
         }
         if full:

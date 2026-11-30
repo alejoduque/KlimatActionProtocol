@@ -33,6 +33,7 @@
         <span class="doc-meta space-more">{% trans "files" %}: <span id="space-usage"></span></span>
         <a class="space-more" href="{% url "space_zip" space.token %}" title="{% trans "All sessions, notes, files, texts and links of this space, in one .zip." %}">{% trans "download all (.zip)" %}</a>
         {% if space.contention %}<a class="space-more" href="{{ space.contention.get_absolute_url }}">{% trans "the claim" %}</a>{% endif %}
+        <span id="space-group" class="doc-meta space-more" hidden></span>
     </div>
 
     <div class="session-bar space-more">

@@ -654,3 +654,36 @@ msgid ":: %(count)s new"
 msgid_plural ":: %(count)s new"
 msgstr[0] ":: %(count)s nuovo"
 msgstr[1] ":: %(count)s nuovi"
+
+msgid "kept by %(group)s"
+msgstr "custodito da %(group)s"
+
+msgid "its spaces"
+msgstr "i suoi spazi"
+
+msgid "let go"
+msgstr "lascia"
+
+msgid "keep under %(group)s"
+msgstr "custodisci in %(group)s"
+
+msgid "The members of %(group)s keep this space now."
+msgstr "Ora i membri di %(group)s custodiscono questo spazio."
+
+msgid "No group keeps this space now."
+msgstr "Ora nessun gruppo custodisce questo spazio."
+
+msgid "removed documents"
+msgstr "documenti rimossi"
+
+msgid "Documents that someone removed. You can bring them back."
+msgstr "Documenti che qualcuno ha rimosso. Puoi recuperarli."
+
+msgid "This document was removed. Only who keeps the space sees it."
+msgstr "Questo documento è stato rimosso. Lo vede solo chi custodisce lo spazio."
+
+msgid "bring it back"
+msgstr "recuperalo"
+
+msgid "The document is back for everyone."
+msgstr "Il documento è di nuovo qui per tutti."

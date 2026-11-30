@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% load i18n static %}
+
+{% block title %}{{ group.name }} | KLAP{% endblock %}
+
+{% block extra-meta %}
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="referrer" content="same-origin">
+    <link rel="stylesheet" href="{% static "css/spaces.css" %}?v=5" />
+{% endblock %}
+
+{% block content %}
+<div class="container space-group-page">
+    <h2>// {{ group.name }} <span class="pane-hint">:: {% trans "the spaces this group keeps" %}</span></h2>
+    <p>{% trans "Only members of the group see this page. Each link is the secret key of its space: send it only to the people of that space." %}</p>
+    {% if groups|length > 1 %}
+    <p>{% trans "Other groups:" %}
+        {% for other in groups %}{% if other.pk != group.pk %}<a href="{% url "space_group_list" other.pk %}">{{ other.name }}</a>{% if not forloop.last %} :: {% endif %}{% endif %}{% endfor %}
+    </p>
+    {% endif %}
+    <table class="group-spaces">
+        <thead>
+            <tr>
+                <th>{% trans "space" %}</th>
+                <th>{% trans "last activity" %}</th>
+                <th>{% trans "sessions" %}</th>
+                <th>{% trans "documents" %}</th>
+                <th>{% trans "removed" %}</th>
+                <th>{% trans "files" %}</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+        {% for row in spaces %}
+            <tr>
+                <td><a href="{{ row.space.get_absolute_url }}">{{ row.space.name }}</a></td>
+                <td><time datetime="{{ row.last|date:"c" }}">{{ row.last|date:"Y-m-d H:i" }}</time></td>
+                <td>{{ row.sessions }}</td>
+                <td>{{ row.documents }}</td>
+                <td>{{ row.removed }}</td>
+                <td>{{ row.used|filesizeformat }}</td>
+                <td>
+                    <a href="{% url "space_zip" row.space.token %}">{% trans "download all (.zip)" %}</a>
+                    :: <a href="{% url "space_log" row.space.token %}">{% trans "history" %}</a>
+                </td>
+            </tr>
+        {% empty %}
+            <tr><td colspan="7">{% trans 'This group keeps no space yet. Make one at /spaces/ and choose the group, or open a space and choose "keep under" the group.' %}</td></tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% endblock %}

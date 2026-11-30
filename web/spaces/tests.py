@@ -287,6 +287,9 @@ class FileTest(SpaceTestCase):
     def test_removed_file_is_gone(self):
         item = self.result(self.upload())["item"]
         self.post(self.url("space_item_remove", item["id"]))
+        # who keeps the space can still open it, to bring it back
+        self.assertEqual(self.client.get(item["file"]).status_code, 200)
+        self.as_someone_else()
         self.assertEqual(self.client.get(item["file"]).status_code, 404)
 
     def test_only_author_or_creator_removes(self):
@@ -802,3 +805,80 @@ class ArchiveTest(SpaceTestCase):
         archive = self.open_zip(self.client.get(
             self.url("space_session_zip", self.session["id"])))
         self.assertFalse(any("/files/" in name for name in archive.namelist()))
+
+
+class GroupTest(SpaceTestCase):
+    def setUp(self):
+        super(GroupTest, self).setUp()
+        from django.contrib.auth.models import Group
+        self.group = Group.objects.create(name="ParaNarra")
+        self.keeper = Profile.objects.create_user("keeper", "k@example.org",
+                                                  "pw")
+        self.keeper.groups.add(self.group)
+        self.item = self.result(self.post(self.url("space_item_new"), {
+            "body": u"our glossary", "title": u"Glossary"}))["item"]
+        self.post(self.url("space_item_remove", self.item["id"]))
+
+    def as_keeper(self):
+        self.client = Client()
+        self.assertTrue(self.client.login(username="keeper", password="pw"))
+
+    def test_removed_is_gone_for_guests(self):
+        self.as_someone_else()
+        self.assertEqual(self.client.get(
+            self.url("space_item", self.item["id"])).status_code, 404)
+        self.assertEqual(self.result(self.client.get(
+            self.url("space_items") + "?removed=1"))["items"], [])
+        self.assertEqual(self.post(self.url(
+            "space_item_restore", self.item["id"])).status_code, 403)
+
+    def test_member_of_the_group_brings_it_back(self):
+        self.space.group = self.group
+        self.space.save()
+        self.as_keeper()
+        listed = self.result(self.client.get(
+            self.url("space_items") + "?removed=1"))["items"]
+        self.assertEqual([i["id"] for i in listed], [self.item["id"]])
+        self.assertTrue(listed[0]["removed"])
+        self.assertEqual(self.client.get(
+            self.url("space_item", self.item["id"])).status_code, 200)
+        self.assertEqual(self.post(self.url(
+            "space_item_restore", self.item["id"])).status_code, 200)
+        self.assertIsNone(Item.objects.get(pk=self.item["id"]).removed_at)
+        self.assertTrue(LogEntry.objects.filter(action="item_restored").exists())
+
+    def test_member_keeps_a_space_and_finds_it_again(self):
+        self.as_keeper()
+        self.assertEqual(self.post(self.url("space_group"),
+                                   {"group": self.group.pk}).status_code, 200)
+        self.assertEqual(Space.objects.get(pk=self.space.pk).group, self.group)
+        page = self.client.get("/spaces/group/%d/" % self.group.pk)
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(self.space.get_absolute_url(), page.content)
+
+    def test_others_cannot_take_or_see_the_group(self):
+        self.space.group = self.group
+        self.space.save()
+        self.as_someone_else()
+        self.assertEqual(self.post(self.url("space_group"),
+                                   {"group": self.group.pk}).status_code, 403)
+        self.assertEqual(self.post(self.url("space_group"),
+                                   {"group": None}).status_code, 403)
+        self.assertEqual(self.client.get(
+            "/spaces/group/%d/" % self.group.pk).status_code, 404)
+        self.assertNotIn(self.token, self.client.get(
+            "/spaces/group/%d/" % self.group.pk).content)
+
+    def test_new_space_for_the_group(self):
+        self.as_keeper()
+        self.client.post("/spaces/", {"name": u"Lesung", "group": self.group.pk})
+        self.assertEqual(Space.objects.get(name=u"Lesung").group, self.group)
+
+    def test_command(self):
+        from django.core.management import call_command
+        from django.utils.six import StringIO
+        out = StringIO()
+        call_command("space_group", "ParaNarra", add=["keeper"],
+                     keep=[self.token], stdout=out)
+        self.assertEqual(Space.objects.get(pk=self.space.pk).group, self.group)
+        self.assertIn("keeper", out.getvalue())

@@ -34,7 +34,7 @@ from spaces.models import (Category, ChatMessage, Item, LogEntry,
                            PadRevision, RELATIONS, Session, Space, TEXT_KINDS,
                            ITEM_KINDS, MAX_NAME_LENGTH, SOURCE_ANARLOG,
                            SOURCE_CHAT, SOURCE_UPLOAD, SUMMARY, TEXT, URL,
-                           name_of, render_markdown)
+                           groups_of, in_group, name_of, render_markdown)
 
 MAX_SPACE_NAME = 120
 MAX_TITLE = 200
@@ -132,7 +132,11 @@ class SpaceView(View):
     def get_session(self, pk):
         return get_object_or_404(Session, space=self.space, pk=pk)
 
-    def get_item(self, pk):
+    def get_item(self, pk, removed=False):
+        """An item of this space. Removed ones only with removed=True, for
+        who manages the space (the creator, staff, its group)."""
+        if removed and self.space.can_manage(self.request.user):
+            return get_object_or_404(Item, space=self.space, pk=pk)
         return get_object_or_404(Item, space=self.space, pk=pk,
                                  removed_at__isnull=True)
 
@@ -173,25 +177,31 @@ class SpaceCreateView(View):
     def get(self, request):
         return render(request, "spaces/create.html", {
             "claim": Contention.objects.filter(
-                slug=request.GET.get("claim", "")).first()
+                slug=request.GET.get("claim", "")).first(),
+            "groups": groups_of(request.user),
         })
 
     def post(self, request):
         name = request.POST.get("name", "").strip()[:MAX_SPACE_NAME]
         claim = Contention.objects.filter(
             slug=request.POST.get("claim", "")).first()
+        groups = groups_of(request.user)
+        group_id = request.POST.get("group", "")
+        group = groups.filter(pk=group_id).first() \
+            if group_id.isdigit() else None
         if not name:
             return render(request, "spaces/create.html", {
-                "claim": claim, "error": _("The space needs a name.")
+                "claim": claim, "groups": groups,
+                "error": _("The space needs a name.")
             }, status=400)
         if over_limit(request, "create", settings.SPACE_CREATE_PER_HOUR):
             return render(request, "spaces/create.html", {
-                "claim": claim,
+                "claim": claim, "groups": groups,
                 "error": _("Too many new spaces from this address. "
                            "Try again later.")
             }, status=429)
         space = Space.objects.create(name=name, creator=request.user,
-                                     contention=claim)
+                                     contention=claim, group=group)
         LogEntry.objects.create(space=space, actor=request.user,
                                 actor_name=name_of(request.user),
                                 action="space_created", detail=name)
@@ -230,6 +240,9 @@ class SpaceDetailView(SpaceView):
                            "help": unicode(PREMISE_HELP[kind])}
                           for kind, label in PREMISE_TYPES],
             "canManage": space.can_manage(request.user),
+            "group": space.group.name if space.group else None,
+            "groups": [{"id": group.pk, "name": group.name}
+                       for group in groups_of(request.user)],
             "hookUrl": request.build_absolute_uri(
                 reverse("space_anarlog_hook", args=[space.hook_key])),
             "urls": {
@@ -242,6 +255,10 @@ class SpaceDetailView(SpaceView):
                 "itemNew": url("space_item_new"),
                 "item": per_item("space_item"),
                 "itemRemove": per_item("space_item_remove"),
+                "itemRestore": per_item("space_item_restore"),
+                "group": url("space_group"),
+                "groupSpaces": reverse("space_group_list", args=[0])
+                .replace("/0/", "/{id}/"),
                 "itemSession": per_item("space_item_session"),
                 "chat": url("space_chat"),
                 "chatPost": url("space_chat_post"),
@@ -422,7 +439,9 @@ class TakingNotesView(SpaceView):
 
 class ItemListView(SpaceView):
     def get(self, request):
-        items = (self.space.items.filter(removed_at__isnull=True)
+        removed = (request.GET.get("removed") == "1" and
+                   self.space.can_manage(request.user))
+        items = (self.space.items.filter(removed_at__isnull=not removed)
                  .select_related("space").prefetch_related("categories"))
         if request.GET.get("kind"):
             items = items.filter(kind=request.GET["kind"])
@@ -545,7 +564,7 @@ class ItemCreateView(SpaceView):
 
 class ItemDetailView(SpaceView):
     def get(self, request, pk):
-        item = self.get_item(pk)
+        item = self.get_item(pk, removed=True)
         return json_response({
             "item": item.serialize(full=True),
             "canRemove": item.can_remove(request.user),
@@ -599,6 +618,78 @@ class ItemRemoveView(SpaceView):
         return json_response({"ok": True})
 
 
+class ItemRestoreView(SpaceView):
+    """Brings back a removed document, with its file (until staff delete
+    the stored files for good)."""
+
+    def post(self, request, pk):
+        if not self.space.can_manage(request.user):
+            return error(_("Only who keeps the space can bring documents "
+                           "back."), 403)
+        item = get_object_or_404(Item, space=self.space, pk=pk)
+        if item.removed_at is not None:
+            item.removed_at = None
+            item.save(update_fields=["removed_at"])
+            self.log("item_restored", item.title, session=item.session,
+                     item=item)
+        return json_response({"item": item.serialize(full=True)})
+
+
+class SpaceGroupView(SpaceView):
+    """A member of a group keeps the space under that group, or lets go."""
+
+    def post(self, request):
+        user, space = request.user, self.space
+        value = self.body().get("group")
+        groups = groups_of(user)
+        if value in (None, ""):
+            if not (space.group_id and (user.is_staff or
+                                        in_group(user, space.group_id))):
+                return error(_("Only a member of the group can do this."),
+                             403)
+            group = None
+        else:
+            group = groups.filter(pk=value).first() \
+                if str(value).isdigit() else None
+            if group is None:
+                return error(_("Only a member of the group can do this."),
+                             403)
+        old = space.group.name if space.group else u""
+        space.group = group
+        space.save(update_fields=["group"])
+        self.log("space_group", u"%s -> %s" % (old or u"-",
+                                                group.name if group else u"-"))
+        return json_response({"group": group.name if group else None})
+
+
+class GroupSpacesView(View):
+    """The spaces a group keeps, for its members: their links, what is in
+    them, and what was removed. The place to find a lost link."""
+
+    def get(self, request, group_id):
+        group = get_object_or_404(groups_of(request.user), pk=group_id)
+        spaces = []
+        for space in group.spaces.order_by("-created_at"):
+            last = space.log.order_by("-created_at").first()
+            spaces.append({
+                "space": space,
+                "sessions": space.sessions.count(),
+                "documents": space.items.filter(
+                    removed_at__isnull=True).count(),
+                "removed": space.items.filter(
+                    removed_at__isnull=False).count(),
+                "used": space.used_bytes(),
+                "last": last.created_at if last else space.created_at,
+            })
+        response = render(request, "spaces/group.html", {
+            "group": group, "spaces": spaces,
+            "groups": groups_of(request.user),
+        })
+        response["Referrer-Policy"] = "same-origin"
+        response["X-Robots-Tag"] = "noindex, nofollow"
+        return response
+
+
 class ItemSessionView(SpaceView):
     """Files a document in a session, so it is part of its history."""
 
@@ -622,7 +713,7 @@ class ItemFileView(SpaceView):
     """
 
     def get(self, request, pk):
-        item = self.get_item(pk)
+        item = self.get_item(pk, removed=True)
         if not item.file:
             raise Http404
 

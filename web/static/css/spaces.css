@@ -967,6 +967,48 @@
     font-weight: bold;
 }
 
+.group-spaces {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 14px;
+}
+
+.group-spaces th,
+.group-spaces td {
+    text-align: left;
+    padding: 4px 8px 4px 0;
+    border-bottom: 1px dotted var(--meta);
+    vertical-align: baseline;
+}
+
+.group-spaces th {
+    border-bottom: 2px solid var(--ink);
+}
+
+@media (max-width: 860px) {
+    .group-spaces thead {
+        display: none;
+    }
+
+    .group-spaces tr,
+    .group-spaces td {
+        display: block;
+        border: 0;
+        padding: 0;
+    }
+
+    .group-spaces tr {
+        padding: 6px 0;
+        border-bottom: 1px dotted var(--meta);
+    }
+}
+
+/* removed documents, for who keeps the space */
+.doc-node.is-removed > .doc-card {
+    text-decoration: line-through;
+    color: var(--meta);
+}
+
 .log-entries {
     padding-left: 0;
     list-style: none;
