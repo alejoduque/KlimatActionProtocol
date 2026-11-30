@@ -1644,3 +1644,201 @@ msgstr "cambia nome"
 
 msgid "Change the name that other people see."
 msgstr "Cambia il nome che vedono le altre persone."
+
+msgid "Give the space another name. The address shows the new name; old links still work."
+msgstr "Dai un altro nome allo spazio. L'indirizzo mostra il nuovo nome; i vecchi link funzionano ancora."
+
+msgid "rename"
+msgstr "rinomina"
+
+msgid "name of the space"
+msgstr "nome dello spazio"
+
+msgid "save"
+msgstr "salva"
+
+msgid "All sessions, notes, files, texts and links of this space, in one .zip."
+msgstr "Tutte le sessioni, note, file, testi e link di questo spazio, in un .zip."
+
+msgid "download all (.zip)"
+msgstr "scarica tutto (.zip)"
+
+msgid "The notes with every file, text and link of this session, in one .zip. The links in the notes open the files in the same folder."
+msgstr "Le note con ogni file, testo e link di questa sessione, in un .zip. I link nelle note aprono i file nella stessa cartella."
+
+msgid "download .zip"
+msgstr "scarica .zip"
+
+msgid "Plan the next meetings, and put them in your calendar."
+msgstr "Programma le prossime riunioni e mettile nel tuo calendario."
+
+msgid "planned meetings"
+msgstr "riunioni previste"
+
+msgid "title of the meeting"
+msgstr "titolo della riunione"
+
+msgid "date and time"
+msgstr "data e ora"
+
+msgid "how long"
+msgstr "quanto dura"
+
+msgid "what it is about (if you want)"
+msgstr "di che cosa si tratta (se vuoi)"
+
+msgid "what it is about"
+msgstr "di che cosa si tratta"
+
+msgid "plan"
+msgstr "programma"
+
+msgid "All meetings of this space, for your calendar:"
+msgstr "Tutte le riunioni di questo spazio, per il tuo calendario:"
+
+msgid "address of the calendar of this space"
+msgstr "indirizzo del calendario di questo spazio"
+
+msgid "copy"
+msgstr "copia"
+
+msgid "In Google Calendar: Other calendars, +, From URL, and paste it. Google reads it again only every few hours. The address and each meeting carry the secret link of this space: whoever has them can enter."
+msgstr "In Google Calendar: Altri calendari, +, Da URL, e incollalo. Google lo rilegge solo ogni qualche ora. L'indirizzo e ogni riunione contengono il link segreto di questo spazio: chi li ha può entrare."
+
+msgid "show documents"
+msgstr "mostra documenti"
+
+msgid "notes only"
+msgstr "solo note"
+
+msgid "Show or hide the documents next to the notes."
+msgstr "Mostra o nascondi i documenti accanto alle note."
+
+msgid "Write the notes of the meeting here. Everyone sees them at once. Each document that someone adds gets a line here."
+msgstr "Scrivi qui le note della riunione. Tutti le vedono subito. Ogni documento che qualcuno aggiunge riceve una riga qui."
+
+msgid "width of the documents: drag, or use the arrow keys"
+msgstr "larghezza dei documenti: trascina, o usa le frecce"
+
+msgid "Drag to change the width. Double-click to hide or show the documents."
+msgstr "Trascina per cambiare la larghezza. Doppio clic per nascondere o mostrare i documenti."
+
+msgid "documents"
+msgstr "documenti"
+
+msgid "what the notes stand on: files, links, texts"
+msgstr "su che cosa poggiano le note: file, link, testi"
+
+msgid "show notes"
+msgstr "mostra note"
+
+msgid "documents only"
+msgstr "solo documenti"
+
+msgid "Show or hide the notes next to the documents."
+msgstr "Mostra o nascondi le note accanto ai documenti."
+
+msgid "search the documents"
+msgstr "cerca nei documenti"
+
+msgid "height of the chat: drag, or use the arrow keys"
+msgstr "altezza della chat: trascina, o usa le frecce"
+
+msgid "Drag to change the height. Double-click to hide or show the chat."
+msgstr "Trascina per cambiare l'altezza. Doppio clic per nascondere o mostrare la chat."
+
+msgid "open the chat"
+msgstr "apri la chat"
+
+msgid "hide the chat"
+msgstr "nascondi la chat"
+
+msgid "Kept by the group"
+msgstr "Custodito dal gruppo"
+
+msgid "no group"
+msgstr "nessun gruppo"
+
+msgid "The members of the group can always find this space, manage it and bring back what was removed."
+msgstr "I membri del gruppo possono sempre trovare questo spazio, gestirlo e recuperare ciò che è stato rimosso."
+
+msgid "the spaces this group keeps"
+msgstr "gli spazi che questo gruppo custodisce"
+
+msgid "Only members of the group see this page. Each link is the secret key of its space: send it only to the people of that space."
+msgstr "Solo i membri del gruppo vedono questa pagina. Ogni link è la chiave segreta del suo spazio: mandalo solo alle persone di quello spazio."
+
+msgid "Other groups:"
+msgstr "Altri gruppi:"
+
+msgid "last activity"
+msgstr "ultima attività"
+
+msgid "sessions"
+msgstr "sessioni"
+
+msgid "This group keeps no space yet. Make one at /spaces/ and choose the group, or open a space and choose \"keep under\" the group."
+msgstr "Questo gruppo non custodisce ancora nessuno spazio. Creane uno in /spaces/ e scegli il gruppo, o apri uno spazio e scegli \"custodisci in\" il gruppo."
+
+msgid "renamed the space"
+msgstr "ha rinominato lo spazio"
+
+msgid "planned a meeting"
+msgstr "ha programmato una riunione"
+
+msgid "took a meeting off the plan"
+msgstr "ha tolto una riunione dal programma"
+
+msgid "changed the group that keeps the space"
+msgstr "ha cambiato il gruppo che custodisce lo spazio"
+
+msgid "brought back"
+msgstr "ha recuperato"
+
+msgid "downloaded the session"
+msgstr "ha scaricato la sessione"
+
+msgid "downloaded the whole space"
+msgstr "ha scaricato tutto lo spazio"
+
+msgid "set what it does for the notes"
+msgstr "ha scelto che cosa fa per le note"
+
+msgid "The meeting needs a title."
+msgstr "La riunione ha bisogno di un titolo."
+
+msgid "The date or the time is not valid."
+msgstr "La data o l'ora non è valida."
+
+msgid "A meeting ends after it starts, and on the same day or the next."
+msgstr "Una riunione finisce dopo l'inizio, lo stesso giorno o il successivo."
+
+msgid "The meeting is in the past or too far ahead."
+msgstr "La riunione è nel passato o troppo avanti."
+
+msgid "This space has too many meetings."
+msgstr "Questo spazio ha troppe riunioni."
+
+msgid "This is not a reason type."
+msgstr "Questo non è un tipo di ragione."
+
+msgid "Only who keeps the space can bring documents back."
+msgstr "Solo chi custodisce lo spazio può recuperare documenti."
+
+msgid "Only a member of the group can do this."
+msgstr "Solo un membro del gruppo può farlo."
+
+msgid "planned"
+msgstr "prevista"
+
+msgid "someone"
+msgstr "qualcuno"
+
+msgid "Links"
+msgstr "Link"
+
+msgid "No links were shared."
+msgstr "Nessun link è stato condiviso."
+
+msgid "Removed"
+msgstr "Rimossi"

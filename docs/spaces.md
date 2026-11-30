@@ -7,34 +7,86 @@ There are no accounts. Whoever has the link is in the group. Make one at
 
 ## What is in a space
 
+- **The address** is `/spaces/<name>-<token>`. The token (the last 22
+  characters) is the key; the name is only to read. "rename" changes the name
+  for everyone, and the address bar follows. Links with the token alone or an
+  old name still work.
 - **Your name.** A new guest writes a name first, in the chat. Then the line
   to write in opens (`>` and a block that blinks). Without a name a person can
   read, but not write, send files or start a session.
-- **Microphone and camera.** Their buttons are always on the page: in the
-  people strip at the right, or in the bar at the bottom of a phone. They stay
-  off until the person starts them. When a device does not start, the strip
-  says why, next to the button, with "try again": the page is not https, the
-  browser blocks the site, the system blocks the browser, the person closed
-  the question, there is no device, another application uses it, or it was
-  unplugged. A block in the browser shows before the person presses anything,
-  and goes away when they allow the device.
+- **Microphone and camera.** "allow camera and microphone" asks the browser
+  once for both, and then shows a check: a sound meter, and the choice of
+  microphone and camera. The devices stay off until the person turns them on
+  with their buttons, which are always on the page (the strip at the right,
+  the bar at the bottom of a phone). When a device does not start, the strip
+  says why and where to allow it, for that system and that browser (Android:
+  Settings, Apps, the browser, Permissions; iOS; macOS; Windows; in-app
+  windows of WhatsApp or Instagram cannot use devices at all). Each tile has a
+  sound meter, so people see that sound arrives; "no connection" on a tile
+  means the server needs TURN (see below).
+- **The page.** The notes and the documents side by side (one under the other
+  on a phone), and the chat as a band under them. Drag a handle, or use the
+  arrow keys on it, to change a size; double-click it to fold. "notes only" and
+  "documents only" fold the other part. The sizes stay in that browser.
 - **Sessions.** One meeting at a time. Chat, files and notes go to the open
-  session. "export .md" gives a whole session as one file, and "history" is
-  the log of what happened.
+  session. "history" is the log of what happened.
+- **Notes.** One text per session, edited by all at once: the claim of the
+  session. Each document that someone adds to the open session (a file, a
+  text, a link in the chat) gets a line `- [title](#doc-ID)` at the end; a
+  click in such a line opens the document. "older versions" shows what was
+  saved, and can bring a version back as a new edit.
+- **Documents.** Files, screenshots, PDFs, links, texts and meeting summaries,
+  as nodes of the notes, like reasons of a claim: each says what it does for
+  the notes with the reason types of the claim map (because, but, however, and
+  so...), drawn in their lines. A document opens in place, with its type,
+  "show to everyone", "cite in notes", the file or text, edit and history.
+  Texts and summaries can be edited, and each edit stays in their history.
 - **Chat.** Write, drop files, paste a screenshot anywhere on the page, or use
-  "+ files". Links in a message also go to the library. KLAP never opens them.
-- **Library.** Files, screenshots, PDFs, links, texts and meeting summaries, by
-  category and by session. Texts and summaries can be edited, and each edit
-  stays in their history, like a wiki.
+  "+ files". Links in a message also go to the documents. KLAP never opens
+  them. Folded, the band says how many messages are new, and the last one.
 - **Categories** belong to the space. KLAP suggests some (dashed, "+ word"): the
   host of a link, categories that share a word with the item, and words that a
   text repeats. There is no AI on the server, and people decide. PDF contents
   are not read.
-- **Notes.** One text per session, edited by all at once. "older versions" shows
-  what was saved, and can bring a version back as a new edit.
 - **Reading together.** Open a document and select "show to everyone". Pictures
   and PDFs show in the page, other types are downloaded. Page-by-page following
   of a PDF does not exist yet.
+- **Taking it home.** "export .md" gives a session as one Markdown file, with no
+  addresses of KLAP in it (they carry the token). "download .zip" gives the
+  session as a folder: `session.md` whose links open the files and texts next
+  to it, `links.md` with every address shared (who, when, chat or documents),
+  `files/` and `texts/`. "download all (.zip)" has every session of the space.
+- **Planned meetings.** Plan a meeting (title, date, time, length). Each has
+  "Google Calendar" (the event filled in; save it there) and ".ics" for other
+  calendars. The calendar of the space (`.../calendar.ics`) can be followed in
+  Google Calendar (Other calendars, +, From URL); Google reads it only every
+  few hours. The feed and the events carry the secret link. From one hour
+  before, "start it now" makes the meeting the session.
+
+## A group that keeps spaces (ParaNarra)
+
+A group, for example ParaNarra, keeps spaces: its members manage them like
+their creator, find them again, and bring back what was removed. Members need
+a real account (a guest has no password); they get no staff rights.
+
+```sh
+python manage.py createsuperuser            # or make the account in /admin
+python manage.py space_group ParaNarra --add USERNAME
+python manage.py space_group ParaNarra --keep TOKEN   # an existing space
+python manage.py space_group ParaNarra                # members and spaces
+```
+
+- Members log in at `/login`. `/spaces/group/<id>/` lists the spaces of the
+  group with their links, activity, documents, removed ones and "download all
+  (.zip)"; only members see it.
+- A new space can be made for the group (the form at `/spaces/`), and in a
+  space a member can "keep under" the group, or let go.
+- In a space they keep, members see "removed documents" (under "find") and can
+  "bring it back", with its file. Their "download all (.zip)" also has
+  `removed/`. Older versions of notes and texts come back from their history.
+- In `/admin`: Spaces, Items (filter "removed", actions "bring back" and
+  "remove"), and the history, sessions and versions to read. Only a superuser
+  can delete stored files for good.
 
 ## Meeting summaries with anarlog
 
@@ -113,8 +165,8 @@ Settings, with their defaults: `SPACE_MAX_FILE_BYTES` (20 MB; also change
   Run `sudo bash realtime/coturn/install.sh HOST`; see "Before a workshop" in
   [live.md](live.md). Chat, files and notes work without one.
 - **A link that leaks opens the space** until someone makes a new one. Only the
-  person who made the space, or staff, can do that. A guest who loses their
-  browser cookie loses that power, so ask staff.
+  person who made the space, its group, or staff, can do that. A guest who
+  loses their browser cookie loses that power, so ask the group or staff.
 - **Guests can upload to your server.** Accepted types: PNG, JPEG, GIF, WebP,
   PDF, text, Markdown, CSV, OpenDocument and Office files, checked by their
   content. To delete a stored file for good: admin, Spaces, Items, "Delete the
