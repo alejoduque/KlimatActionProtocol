@@ -22,6 +22,7 @@
             :: <strong>{{ entry.actor_name|default:"—" }}</strong>
             :: {% if entry.action == "space_created" %}{% trans "made the space" %}
             {% elif entry.action == "link_rotated" %}{% trans "changed the link" %}
+            {% elif entry.action == "space_renamed" %}{% trans "renamed the space" %}
             {% elif entry.action == "session_started" %}{% trans "started the session" %}
             {% elif entry.action == "session_ended" %}{% trans "ended the session" %}
             {% elif entry.action == "item_added" %}{% trans "added" %}

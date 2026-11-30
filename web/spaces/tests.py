@@ -151,6 +151,8 @@ class SpaceTestCase(TestCase):
         self.token = self.space.token
 
     def url(self, name, *args):
+        if name == "space_detail" and not args:
+            return self.space.get_absolute_url()
         return reverse(name, args=(self.space.token,) + args)
 
     def post(self, url, data=None):
@@ -649,3 +651,53 @@ class IceTest(TestCase):
         space = Space.objects.create(name="Call")
         response = self.client.get(space.get_absolute_url())
         self.assertIn("turn:klap.example.org:3478", response.content)
+
+
+class AddressTest(SpaceTestCase):
+    def test_the_name_is_in_the_address(self):
+        self.assertEqual(self.space.get_absolute_url(),
+                         "/spaces/assembly-%s" % self.token)
+        self.assertEqual(self.client.get(
+            self.space.get_absolute_url()).status_code, 200)
+
+    def test_old_links_go_to_the_named_address(self):
+        for path in ("/spaces/%s" % self.token,
+                     "/spaces/an-old-name-%s" % self.token):
+            response = self.client.get(path)
+            self.assertEqual(response.status_code, 302)
+            self.assertTrue(response["Location"].endswith(
+                "/spaces/assembly-%s" % self.token))
+
+    def test_name_with_accents_and_no_letters(self):
+        self.space.name = u"Café Glaciär"
+        self.assertEqual(self.space.slug, "cafe-glaciar")
+        self.space.name = u"!!!"
+        self.assertEqual(self.space.get_absolute_url(),
+                         "/spaces/%s" % self.token)
+
+    def test_token_with_dashes(self):
+        self.space.token = "-a-b-c-d-e-f-g-h-i-j-k"
+        self.space.save()
+        response = self.client.get("/spaces/assembly--a-b-c-d-e-f-g-h-i-j-k")
+        self.assertEqual(response.status_code, 200)
+
+    def test_rename(self):
+        response = self.post(self.url("space_rename"), {"name": u"Para Narra"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.result(response)["url"],
+                         "/spaces/para-narra-%s" % self.token)
+        self.assertEqual(Space.objects.get(pk=self.space.pk).name, u"Para Narra")
+        self.assertTrue(LogEntry.objects.filter(
+            space=self.space, action="space_renamed").exists())
+        state = self.result(self.client.get(self.url("space_state")))
+        self.assertEqual(state["url"], "/spaces/para-narra-%s" % self.token)
+        self.assertEqual(self.post(self.url("space_rename"),
+                                   {"name": "  "}).status_code, 400)
+
+    def test_token_that_starts_with_zero(self):
+        self.space.token = "0" + self.token[1:]
+        self.space.save()
+        content = self.client.get(self.space.get_absolute_url()).content
+        self.assertIn("/spaces/%s/items/{id}" % self.space.token, content)
+        self.assertIn("/spaces/%s/sessions/{id}/end" % self.space.token,
+                      content)

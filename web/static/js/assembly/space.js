@@ -335,6 +335,7 @@
             $("session-select").addEventListener("change", function (event) {
                 _this.selectSession(Number(event.target.value) || null);
             });
+            this.bindRename();
             $("copy-link").addEventListener("click", function () {
                 var link = location.origin + location.pathname;
                 (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject())
@@ -369,6 +370,53 @@
             });
         },
 
+        // the name of the space, in place; the address follows it
+        bindRename: function () {
+            var _this = this, form = $("space-rename-form"), input = $("space-rename-input");
+            function close() {
+                form.hidden = true;
+                $("space-name").hidden = false;
+                $("space-rename").hidden = false;
+            }
+            $("space-rename").addEventListener("click", function () {
+                input.value = $("space-name").textContent;
+                form.hidden = false;
+                $("space-name").hidden = true;
+                $("space-rename").hidden = true;
+                input.focus();
+                input.select();
+            });
+            $("space-rename-cancel").addEventListener("click", close);
+            input.addEventListener("keydown", function (event) {
+                if (event.key === "Escape") {
+                    close();
+                }
+            });
+            form.addEventListener("submit", function (event) {
+                event.preventDefault();
+                var name = input.value.trim();
+                if (!name) {
+                    return;
+                }
+                _this.post(_this.urls.rename, {name: name}).then(function (data) {
+                    close();
+                    _this.showName(data.name, data.url);
+                    _this.announce("state");
+                }).catch(_this.fail.bind(_this));
+            });
+        },
+
+        showName: function (name, url) {
+            if (!name) {
+                return;
+            }
+            $("space-name").textContent = name;
+            document.title = name + " | KLAP";
+            if (url && url !== location.pathname && window.history && history.replaceState) {
+                history.replaceState(history.state, "", url + location.search + location.hash);
+            }
+        },
+
         // on a phone only one pane shows at a time
         showPane: function (name) {
             $("space-panes").setAttribute("data-pane", name);
@@ -389,6 +437,7 @@
             return this.get(this.urls.state).then(function (state) {
                 var endedHere = _this.state.current && !state.current;
                 _this.state = state;
+                _this.showName(state.name, state.url);
                 _this.renderState();
                 if (!_this.sessionId || !_this.findSession(_this.sessionId)) {
                     _this.selectSession(state.current ||

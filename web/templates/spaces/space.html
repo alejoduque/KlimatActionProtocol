@@ -19,7 +19,13 @@
     <noscript><p>{% trans "A space needs JavaScript." %}</p></noscript>
 
     <div class="space-top">
-        <h2>{{ space.name }}</h2>
+        <h2 id="space-name">{{ space.name }}</h2>
+        <button type="button" id="space-rename" class="link" title="{% trans "Give the space another name. The address shows the new name; old links still work." %}">{% trans "rename" %}</button>
+        <form id="space-rename-form" class="space-rename" hidden>
+            <input id="space-rename-input" maxlength="120" aria-label="{% trans "name of the space" %}" required>
+            <button type="submit">{% trans "save" %}</button>
+            <button type="button" class="link" id="space-rename-cancel">{% trans "cancel" %}</button>
+        </form>
         <button type="button" id="copy-link" class="link" title="{% trans "Copy the address of this space, to send it to other people. Whoever has it can enter." %}">{% trans "copy the secret link" %}</button>
         <button type="button" id="space-more-toggle" class="link space-more-toggle" aria-expanded="false">{% trans "session and more" %}</button>
         <button type="button" id="rotate-link" class="link space-more" hidden title="{% trans "Make a new address. The old one stops working." %}">{% trans "new link" %}</button>

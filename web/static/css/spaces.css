@@ -112,6 +112,18 @@
     font-size: 22px;
 }
 
+.space-rename {
+    display: inline-flex;
+    gap: 6px;
+    align-items: baseline;
+}
+
+.space-rename input {
+    font-size: 18px;
+    font-weight: bold;
+    width: min(28ch, 60vw);
+}
+
 .session-bar select {
     width: auto;
     max-width: 320px;

@@ -3,18 +3,23 @@ from django.conf.urls import patterns, url
 from spaces import views
 
 TOKEN = r"(?P<token>[\w-]{22})"
+# the page of a space: /spaces/<name>-<token>. The token is always the last
+# 22 characters, so links with the token alone, or an old name, still work.
+NAMED = r"(?:(?P<slug>[-\w]*)-)?" + TOKEN
 
 urlpatterns = patterns('',
     url(r'^$', views.SpaceCreateView.as_view(), name='space_create'),
     url(r'^hook/(?P<hook_key>[\w-]{22})$', views.AnarlogHookView.as_view(),
         name='space_anarlog_hook'),
-    url(r'^%s$' % TOKEN, views.SpaceDetailView.as_view(), name='space_detail'),
+    url(r'^%s$' % NAMED, views.SpaceDetailView.as_view(), name='space_detail'),
     url(r'^%s/rotate$' % TOKEN, views.SpaceRotateView.as_view(),
         name='space_rotate'),
     url(r'^%s/state\.json$' % TOKEN, views.SpaceStateView.as_view(),
         name='space_state'),
     url(r'^%s/name$' % TOKEN, views.SpaceNameView.as_view(),
         name='space_name'),
+    url(r'^%s/rename$' % TOKEN, views.SpaceRenameView.as_view(),
+        name='space_rename'),
     url(r'^%s/log$' % TOKEN, views.SpaceLogView.as_view(), name='space_log'),
 
     url(r'^%s/sessions/new$' % TOKEN, views.SessionCreateView.as_view(),

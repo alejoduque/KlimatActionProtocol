@@ -8,16 +8,19 @@ from django.conf import settings
 from django.core.urlresolvers import reverse
 from django.db import models
 from django.db.models import Sum
-from django.utils.encoding import python_2_unicode_compatible
+from django.template.defaultfilters import slugify
+from django.utils.encoding import force_text, python_2_unicode_compatible
 from django.utils.timezone import now
 from django.utils.translation import ugettext_lazy as _
 
 from markdown2 import markdown
+from unidecode import unidecode
 
 from premises.models import Contention
 from spaces.filetypes import INLINE_TYPES
 
 MAX_NAME_LENGTH = 30
+MAX_SLUG_LENGTH = 40
 
 FILE, SCREENSHOT, PDF, URL, TEXT, SUMMARY = (
     "file", "screenshot", "pdf", "url", "text", "summary")
@@ -79,8 +82,17 @@ class Space(models.Model):
     def __str__(self):
         return self.name
 
+    @property
+    def slug(self):
+        """The name in the address, before the token: only to read it.
+        The token alone opens the space; old links without it still work."""
+        return slugify(unidecode(force_text(self.name or u"")))[:MAX_SLUG_LENGTH].strip("-")
+
     def get_absolute_url(self):
-        return reverse("space_detail", args=[self.token])
+        if self.slug:
+            return reverse("space_detail",
+                           kwargs={"slug": self.slug, "token": self.token})
+        return reverse("space_detail", kwargs={"token": self.token})
 
     @property
     def room(self):

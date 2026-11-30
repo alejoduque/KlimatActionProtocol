@@ -94,6 +94,7 @@ class SpaceView(View):
 
     def dispatch(self, request, *args, **kwargs):
         self.space = get_object_or_404(Space, token=kwargs.pop("token"))
+        self.slug = kwargs.pop("slug", None)
         response = super(SpaceView, self).dispatch(request, *args, **kwargs)
         # the address is the key: it must not go to the sites people click.
         # KLAP itself gets it: over https Django refuses a POST without it.
@@ -203,11 +204,12 @@ class SpaceDetailView(SpaceView):
         def url(name, *args):
             return reverse(name, args=(token,) + args)
 
-        def per_session(name):
-            return url(name, 0).replace("/0", "/{id}", 1)
+        def per_id(name):
+            # the id is the last "/0": a token can also start with "0"
+            head, tail = url(name, 0).rsplit("/0", 1)
+            return head + "/{id}" + tail
 
-        def per_item(name):
-            return url(name, 0).replace("/0", "/{id}", 1)
+        per_session = per_item = per_id
 
         return {
             "room": space.room,
@@ -226,6 +228,7 @@ class SpaceDetailView(SpaceView):
             "urls": {
                 "state": url("space_state"),
                 "name": url("space_name"),
+                "rename": url("space_rename"),
                 "rotate": url("space_rotate"),
                 "items": url("space_items"),
                 "upload": url("space_item_upload"),
@@ -248,6 +251,9 @@ class SpaceDetailView(SpaceView):
         }
 
     def get(self, request):
+        # the address shows the name of the space as it is now
+        if (self.slug or u"") != self.space.slug:
+            return redirect(self.space.get_absolute_url())
         return render(request, "spaces/space.html", {
             "space": self.space,
             "space_config": script_json(self.config()),
@@ -275,12 +281,31 @@ class SpaceNameView(SpaceView):
         return json_response({"name": self.visitor_name(name)})
 
 
+class SpaceRenameView(SpaceView):
+    """The name of the space, and so its address. Everyone in it can change
+    it, like everything else here; the history keeps the old name."""
+
+    def post(self, request):
+        name = self.body().get("name")
+        if not isinstance(name, basestring) or not name.strip():
+            return error(_("The space needs a name."))
+        name = name.strip()[:MAX_SPACE_NAME]
+        old = self.space.name
+        if name != old:
+            self.space.name = name
+            self.space.save(update_fields=["name"])
+            self.log("space_renamed", u"%s -> %s" % (old, name))
+        return json_response({"name": name,
+                              "url": self.space.get_absolute_url()})
+
+
 class SpaceStateView(SpaceView):
     def get(self, request):
         space = self.space
         current = space.open_session()
         return json_response({
             "name": space.name,
+            "url": space.get_absolute_url(),
             "sessions": [session.serialize()
                          for session in space.sessions.all()[:PAGE_SIZE]],
             "current": current and current.pk,
