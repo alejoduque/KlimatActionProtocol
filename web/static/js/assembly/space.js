@@ -293,11 +293,14 @@
         bindPage: function () {
             var _this = this;
 
-            function startSession() {
+            function startSession(meeting) {
                 if (!_this.requireName()) {
                     return;
                 }
-                _this.post(_this.urls.sessionNew, {title: $("session-title").value})
+                // a planned meeting that is due becomes the session
+                meeting = meeting && meeting.id ? meeting : $("session-title").value.trim() ? null : _this.dueMeeting();
+                _this.post(_this.urls.sessionNew, {title: $("session-title").value,
+                                                   meeting: meeting ? meeting.id : null})
                     .then(function (data) {
                         $("session-title").value = "";
                         _this.announce("session");
@@ -307,8 +310,14 @@
                         $("pad-text").focus();
                     }).catch(_this.fail.bind(_this));
             }
-            $("session-start").addEventListener("click", startSession);
-            $("pad-start").addEventListener("click", startSession);
+            this.startSession = startSession;
+            $("session-start").addEventListener("click", function () {
+                startSession();
+            });
+            $("pad-start").addEventListener("click", function () {
+                startSession();
+            });
+            this.bindMeetings();
             $("session-title").addEventListener("keydown", function (event) {
                 if (event.key === "Enter") {
                     startSession();
@@ -685,6 +694,125 @@
             }, true);
             $("anarlog-hook-state").textContent = state.anarlogHook
                 ? gettext("connected") : gettext("not connected");
+            this.renderMeetings();
+        },
+
+        // --------------------------------------------------------- meetings
+
+        bindMeetings: function () {
+            var _this = this;
+            $("calendar-url").value = this.urls.calendar;
+            $("calendar-copy").addEventListener("click", function () {
+                var input = $("calendar-url");
+                input.select();
+                (navigator.clipboard ? navigator.clipboard.writeText(input.value) : Promise.reject())
+                    .then(function () {
+                        _this.notify(gettext("The address of the calendar is copied."));
+                    }).catch(function () {
+                        document.execCommand && document.execCommand("copy");
+                    });
+            });
+            $("meeting-form").addEventListener("submit", function (event) {
+                event.preventDefault();
+                if (!_this.requireName()) {
+                    return;
+                }
+                // the browser gives the local time; the server keeps UTC
+                var start = new Date($("meeting-start").value);
+                if (isNaN(start.getTime())) {
+                    _this.notify(gettext("The date or the time is not valid."));
+                    return;
+                }
+                var end = new Date(start.getTime() + Number($("meeting-length").value) * 60000);
+                _this.post(_this.urls.meetingNew, {
+                    title: $("meeting-title").value,
+                    starts_at: start.toISOString(),
+                    ends_at: end.toISOString(),
+                    note: $("meeting-note").value
+                }).then(function () {
+                    $("meeting-title").value = "";
+                    $("meeting-note").value = "";
+                    _this.announce("state");
+                    return _this.refreshState();
+                }).catch(_this.fail.bind(_this));
+            });
+        },
+
+        // the first planned meeting that can start now, and has no session
+        dueMeeting: function () {
+            var soon = Date.now() + 60 * 60 * 1000;
+            return (this.state.meetings || []).filter(function (meeting) {
+                return !meeting.session && new Date(meeting.starts_at).getTime() <= soon &&
+                    new Date(meeting.ends_at).getTime() >= Date.now();
+            })[0] || null;
+        },
+
+        renderMeetings: function () {
+            var _this = this, list = $("meeting-list"),
+                meetings = this.state.meetings || [], current = this.state.current,
+                due = this.dueMeeting();
+            list.textContent = "";
+            $("meetings-count").textContent = meetings.length ? "(" + meetings.length + ")" : "";
+            if (!meetings.length) {
+                list.appendChild(el("li", "doc-meta", gettext("No meeting is planned.")));
+            }
+            meetings.forEach(function (meeting) {
+                var start = new Date(meeting.starts_at), end = new Date(meeting.ends_at),
+                    row = el("li", "meeting");
+                row.appendChild(el("strong", null, meeting.title));
+                row.appendChild(document.createTextNode(" :: " + start.toLocaleDateString([], {
+                    weekday: "short", day: "numeric", month: "short"}) + " " +
+                    start.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}) + "–" +
+                    end.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"}) + " :: "));
+                var google = el("a", null, gettext("Google Calendar"));
+                google.href = meeting.google;
+                google.target = "_blank";
+                google.rel = "noopener noreferrer";
+                google.title = gettext("Opens Google Calendar with this meeting filled in. Save it there.");
+                row.appendChild(google);
+                row.appendChild(document.createTextNode(" "));
+                var ics = el("a", null, ".ics");
+                ics.href = meeting.ics;
+                ics.title = gettext("For other calendars: Apple, Outlook, Thunderbird…");
+                row.appendChild(ics);
+                if (meeting.session) {
+                    row.appendChild(document.createTextNode(" :: " + gettext("held")));
+                } else {
+                    if (due && due.id === meeting.id && !current) {
+                        row.appendChild(document.createTextNode(" "));
+                        row.appendChild(button("", gettext("start it now"), function () {
+                            _this.startSession(meeting);
+                        }));
+                    }
+                    row.appendChild(document.createTextNode(" "));
+                    row.appendChild(button("link", gettext("take off"), function () {
+                        if (!window.confirm(gettext("Take this meeting off the plan? Calendars that follow this space lose it too."))) {
+                            return;
+                        }
+                        _this.post(_this.urlFor("meetingRemove", meeting.id)).then(function () {
+                            _this.announce("state");
+                            return _this.refreshState();
+                        }).catch(_this.fail.bind(_this));
+                    }));
+                }
+                if (meeting.note) {
+                    row.appendChild(el("div", "doc-meta", meeting.note));
+                }
+                list.appendChild(row);
+            });
+            if (!$("meeting-start").value) {
+                // tomorrow at 18:00, in the time of this computer
+                var next = new Date();
+                next.setDate(next.getDate() + 1);
+                next.setHours(18, 0, 0, 0);
+                var pad = function (n) { return (n < 10 ? "0" : "") + n; };
+                $("meeting-start").value = next.getFullYear() + "-" + pad(next.getMonth() + 1) + "-" +
+                    pad(next.getDate()) + "T18:00";
+            }
+            // the button to start says which meeting it starts
+            $("session-title").placeholder = due && !current
+                ? interpolate(gettext("or start: %(title)s"), {title: due.title}, true)
+                : gettext("title of a new session");
         },
 
         renderSessionTools: function () {

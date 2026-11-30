@@ -194,6 +194,57 @@
     white-space: pre;
 }
 
+/* planned meetings */
+.meetings {
+    font-size: 14px;
+    margin-bottom: 6px;
+}
+
+.meetings summary {
+    cursor: pointer;
+}
+
+.meetings[open] {
+    border: 1px dashed var(--ink);
+    padding: 4px 8px;
+}
+
+.meeting-list {
+    list-style: none;
+    padding: 0;
+    margin: 6px 0;
+}
+
+.meeting-list li {
+    padding: 3px 0;
+    border-bottom: 1px dotted var(--meta);
+}
+
+.meeting-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    align-items: center;
+    margin: 6px 0;
+}
+
+.meeting-form #meeting-title,
+.meeting-form #meeting-note {
+    flex: 1 1 180px;
+    min-width: 0;
+}
+
+.meeting-form select,
+.meeting-form input[type="datetime-local"] {
+    width: auto;
+    flex: none;
+}
+
+#calendar-url {
+    width: min(48ch, 100%);
+    font-size: 12px;
+}
+
 .anarlog-drop {
     border: 1px dashed var(--ink);
     padding: 6px;

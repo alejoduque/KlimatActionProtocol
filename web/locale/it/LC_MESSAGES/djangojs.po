@@ -687,3 +687,39 @@ msgstr "recuperalo"
 
 msgid "The document is back for everyone."
 msgstr "Il documento è di nuovo qui per tutti."
+
+msgid "The address of the calendar is copied."
+msgstr "L'indirizzo del calendario è copiato."
+
+msgid "The date or the time is not valid."
+msgstr "La data o l'ora non è valida."
+
+msgid "No meeting is planned."
+msgstr "Nessuna riunione è prevista."
+
+msgid "Google Calendar"
+msgstr "Google Calendar"
+
+msgid "Opens Google Calendar with this meeting filled in. Save it there."
+msgstr "Apre Google Calendar con questa riunione già scritta. Salvala lì."
+
+msgid "For other calendars: Apple, Outlook, Thunderbird…"
+msgstr "Per altri calendari: Apple, Outlook, Thunderbird…"
+
+msgid "held"
+msgstr "tenuta"
+
+msgid "start it now"
+msgstr "iniziala ora"
+
+msgid "take off"
+msgstr "togli"
+
+msgid "Take this meeting off the plan? Calendars that follow this space lose it too."
+msgstr "Togliere questa riunione dal programma? Anche i calendari che seguono questo spazio la perdono."
+
+msgid "or start: %(title)s"
+msgstr "o inizia: %(title)s"
+
+msgid "title of a new session"
+msgstr "titolo di una nuova sessione"

@@ -23,6 +23,8 @@
             :: {% if entry.action == "space_created" %}{% trans "made the space" %}
             {% elif entry.action == "link_rotated" %}{% trans "changed the link" %}
             {% elif entry.action == "space_renamed" %}{% trans "renamed the space" %}
+            {% elif entry.action == "meeting_planned" %}{% trans "planned a meeting" %}
+            {% elif entry.action == "meeting_removed" %}{% trans "took a meeting off the plan" %}
             {% elif entry.action == "space_group" %}{% trans "changed the group that keeps the space" %}
             {% elif entry.action == "item_restored" %}{% trans "brought back" %}
             {% elif entry.action == "session_downloaded" %}{% trans "downloaded the session" %}

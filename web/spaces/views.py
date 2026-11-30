@@ -28,9 +28,9 @@ from django.views.generic import View
 from main.ice import ice_servers
 from premises.models import (Contention, PREMISE_CLASSES, PREMISE_HELP,
                              PREMISE_TYPES)
-from spaces import anarlog, categorize, export, filetypes
+from spaces import anarlog, calendar, categorize, export, filetypes
 from spaces.export import Export
-from spaces.models import (Category, ChatMessage, Item, LogEntry,
+from spaces.models import (Category, ChatMessage, Item, LogEntry, Meeting,
                            PadRevision, RELATIONS, Session, Space, TEXT_KINDS,
                            ITEM_KINDS, MAX_NAME_LENGTH, SOURCE_ANARLOG,
                            SOURCE_CHAT, SOURCE_UPLOAD, SUMMARY, TEXT, URL,
@@ -42,6 +42,11 @@ MAX_CHAT_TEXT = 4000
 MAX_CATEGORIES = 10
 MAX_CATEGORY_NAME = 40
 MAX_PAD_STATE = 4 * 1024 * 1024
+MAX_MEETINGS = 200
+MAX_MEETING = timedelta(hours=24)
+MEETING_AHEAD = timedelta(days=2 * 366)
+# "start" a session with a planned meeting from this long before it
+MEETING_EARLY = timedelta(hours=1)
 MIN_PAD_SAVE_SECONDS = 5
 MAX_HOOK_BODY = 8 * 1024 * 1024
 MAX_HOOK_AGE = timedelta(days=1)
@@ -146,6 +151,23 @@ class SpaceView(View):
             return self.space.sessions.get(pk=int(value))
         except (Session.DoesNotExist, TypeError, ValueError):
             return None
+
+    def space_url(self):
+        return self.request.build_absolute_uri(self.space.get_absolute_url())
+
+    def meeting_data(self, meeting):
+        return {
+            "id": meeting.pk,
+            "title": meeting.title,
+            "starts_at": meeting.starts_at.isoformat(),
+            "ends_at": meeting.ends_at.isoformat(),
+            "note": meeting.note,
+            "session": meeting.session_id,
+            "author": meeting.created_by_name,
+            "google": calendar.google_link(meeting, self.space_url()),
+            "ics": reverse("space_meeting_ics",
+                           args=[self.space.token, meeting.pk]),
+        }
 
     def category_names(self):
         return list(self.space.categories.values_list("name", flat=True))
@@ -266,6 +288,10 @@ class SpaceDetailView(SpaceView):
                 "sessionEnd": per_session("space_session_end"),
                 "sessionExport": per_session("space_session_export"),
                 "sessionZip": per_session("space_session_zip"),
+                "meetingNew": url("space_meeting_new"),
+                "meetingRemove": per_id("space_meeting_remove"),
+                "calendar": request.build_absolute_uri(
+                    url("space_calendar")),
                 "pad": per_session("space_pad"),
                 "padRevisions": per_session("space_pad_revisions"),
                 "takingNotes": per_session("space_taking_notes"),
@@ -338,6 +364,10 @@ class SpaceStateView(SpaceView):
             "usedBytes": space.used_bytes(),
             "maxBytes": settings.SPACE_MAX_BYTES,
             "anarlogHook": bool(space.anarlog_secret),
+            # what is still to come, and what started in the last hours
+            "meetings": [self.meeting_data(meeting) for meeting in
+                         space.meetings.filter(
+                             ends_at__gte=now() - timedelta(hours=12))[:50]],
         })
 
 
@@ -362,12 +392,22 @@ class SessionCreateView(SpaceView):
             # one meeting at a time: someone else has just started it
             return json_response({"session": current.serialize()})
         title = data.get("title")
+        # a planned meeting becomes this session
+        meeting = None
+        if str(data.get("meeting", "")).isdigit():
+            meeting = self.space.meetings.filter(
+                pk=int(data["meeting"]), session__isnull=True,
+                starts_at__lte=now() + MEETING_EARLY).first()
         if not isinstance(title, basestring) or not title.strip():
-            title = now().strftime("%Y-%m-%d %H:%M")
+            title = meeting.title if meeting else \
+                now().strftime("%Y-%m-%d %H:%M")
         name = self.visitor_name(data.get("name"))
         session = Session.objects.create(space=self.space,
                                          title=title.strip()[:MAX_TITLE],
                                          started_by=request.user)
+        if meeting:
+            meeting.session = session
+            meeting.save(update_fields=["session"])
         self.log("session_started", session.title, session=session, name=name)
         return json_response({"session": session.serialize()})
 
@@ -423,6 +463,78 @@ class SpaceArchiveView(SpaceView):
             self.space, removed=self.space.can_manage(request.user))
         self.log("space_downloaded")
         return zip_response(archive, "%s.zip" % archive.root)
+
+
+class MeetingCreateView(SpaceView):
+    """A meeting planned for later, for the calendars of everyone."""
+
+    def post(self, request):
+        data = self.body()
+        title = data.get("title")
+        if not isinstance(title, basestring) or not title.strip():
+            return error(_("The meeting needs a title."))
+        starts = parse_datetime(str(data.get("starts_at") or ""))
+        ends = parse_datetime(str(data.get("ends_at") or ""))
+        if starts is None or ends is None or starts.tzinfo is None or \
+                ends.tzinfo is None:
+            return error(_("The date or the time is not valid."))
+        if not starts < ends <= starts + MAX_MEETING:
+            return error(_("A meeting ends after it starts, and on the "
+                           "same day or the next."))
+        if starts > now() + MEETING_AHEAD or ends < now():
+            return error(_("The meeting is in the past or too far ahead."))
+        if self.space.meetings.count() >= MAX_MEETINGS:
+            return error(_("This space has too many meetings."), 429)
+        note = data.get("note") if isinstance(data.get("note"),
+                                              basestring) else u""
+        name = self.visitor_name(data.get("name"))
+        meeting = Meeting.objects.create(
+            space=self.space, title=title.strip()[:MAX_TITLE],
+            starts_at=starts, ends_at=ends, note=note.strip()[:2000],
+            created_by=request.user, created_by_name=name)
+        self.log("meeting_planned", u"%s :: %s" % (
+            meeting.title, meeting.starts_at.isoformat()), name=name)
+        return json_response({"meeting": self.meeting_data(meeting)})
+
+
+class MeetingRemoveView(SpaceView):
+    def post(self, request, pk):
+        meeting = get_object_or_404(Meeting, space=self.space, pk=pk)
+        self.log("meeting_removed", u"%s :: %s" % (
+            meeting.title, meeting.starts_at.isoformat()))
+        meeting.delete()
+        return json_response({"ok": True})
+
+
+def calendar_response(content, filename=None):
+    response = HttpResponse(content, content_type="text/calendar; "
+                                                 "charset=utf-8")
+    if filename:
+        response["Content-Disposition"] = \
+            'attachment; filename="%s"' % filename
+    return response
+
+
+class MeetingIcsView(SpaceView):
+    """One meeting, for any calendar."""
+
+    def get(self, request, pk):
+        meeting = get_object_or_404(Meeting, space=self.space, pk=pk)
+        return calendar_response(
+            calendar.ics([meeting], self.space.name, self.space_url(),
+                         request.get_host()),
+            "%s.ics" % export.slug(meeting.title, u"meeting"))
+
+
+class SpaceCalendarView(SpaceView):
+    """All meetings of the space as a feed that calendars follow. Its
+    address has the secret token, like the space."""
+
+    def get(self, request):
+        meetings = self.space.meetings.filter(
+            ends_at__gte=now() - timedelta(days=90))
+        return calendar_response(calendar.ics(
+            meetings, self.space.name, self.space_url(), request.get_host()))
 
 
 class TakingNotesView(SpaceView):

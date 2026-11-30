@@ -49,6 +49,31 @@
         <a id="session-log" href="#" hidden>{% trans "its history" %}</a>
     </div>
 
+    <details id="meetings" class="meetings space-more">
+        <summary title="{% trans "Plan the next meetings, and put them in your calendar." %}">{% trans "planned meetings" %} <span id="meetings-count"></span></summary>
+        <ul id="meeting-list" class="meeting-list"></ul>
+        <form id="meeting-form" class="meeting-form">
+            <input id="meeting-title" maxlength="200" required placeholder="{% trans "title of the meeting" %}" aria-label="{% trans "title of the meeting" %}">
+            <input type="datetime-local" id="meeting-start" required aria-label="{% trans "date and time" %}">
+            <select id="meeting-length" aria-label="{% trans "how long" %}">
+                <option value="30">30 min</option>
+                <option value="60">1 h</option>
+                <option value="90" selected>1 h 30</option>
+                <option value="120">2 h</option>
+                <option value="180">3 h</option>
+                <option value="240">4 h</option>
+            </select>
+            <input id="meeting-note" maxlength="2000" placeholder="{% trans "what it is about (if you want)" %}" aria-label="{% trans "what it is about" %}">
+            <button type="submit">{% trans "plan" %}</button>
+        </form>
+        <p class="doc-meta">
+            {% trans "All meetings of this space, for your calendar:" %}
+            <input id="calendar-url" readonly aria-label="{% trans "address of the calendar of this space" %}">
+            <button type="button" id="calendar-copy" class="link">{% trans "copy" %}</button>
+        </p>
+        <p class="doc-meta">{% trans "In Google Calendar: Other calendars, +, From URL, and paste it. Google reads it again only every few hours. The address and each meeting carry the secret link of this space: whoever has them can enter." %}</p>
+    </details>
+
     <p id="notes-banner" class="notes-banner" role="status" hidden></p>
     <p id="space-notice" class="space-notice" role="status" hidden></p>
 

@@ -364,3 +364,28 @@ class LogEntry(models.Model):
 
     def __str__(self):
         return u"%s %s" % (self.action, self.detail)
+
+
+@python_2_unicode_compatible
+class Meeting(models.Model):
+    """A meeting planned for later; it goes to calendars (spaces/calendar.py)
+    and becomes a session when someone starts it."""
+    space = models.ForeignKey(Space, related_name="meetings")
+    title = models.CharField(_("title"), max_length=200)
+    starts_at = models.DateTimeField()
+    ends_at = models.DateTimeField()
+    note = models.TextField(blank=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True,
+                                   blank=True, on_delete=models.SET_NULL,
+                                   related_name="+")
+    created_by_name = models.CharField(max_length=MAX_NAME_LENGTH, blank=True)
+    session = models.ForeignKey(Session, null=True, blank=True,
+                                on_delete=models.SET_NULL,
+                                related_name="meetings")
+    created_at = models.DateTimeField(default=now)
+
+    class Meta:
+        ordering = ["starts_at", "id"]
+
+    def __str__(self):
+        return self.title

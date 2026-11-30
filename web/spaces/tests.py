@@ -882,3 +882,80 @@ class GroupTest(SpaceTestCase):
                      keep=[self.token], stdout=out)
         self.assertEqual(Space.objects.get(pk=self.space.pk).group, self.group)
         self.assertIn("keeper", out.getvalue())
+
+
+class MeetingTest(SpaceTestCase):
+    def plan(self, hours=24, length=90, title=u"Lesung, Café; über Gletscher"):
+        start = now() + timedelta(hours=hours)
+        return self.post(self.url("space_meeting_new"), {
+            "title": title, "note": u"Bring a book",
+            "starts_at": start.isoformat(),
+            "ends_at": (start + timedelta(minutes=length)).isoformat()})
+
+    def test_plan_and_calendars(self):
+        response = self.plan()
+        self.assertEqual(response.status_code, 200)
+        meeting = self.result(response)["meeting"]
+        self.assertTrue(meeting["google"].startswith(
+            "https://calendar.google.com/calendar/render?action=TEMPLATE"))
+        self.assertIn("dates=", meeting["google"])
+        state = self.result(self.client.get(self.url("space_state")))
+        self.assertEqual(state["meetings"][0]["id"], meeting["id"])
+
+        ics = self.client.get(meeting["ics"])
+        self.assertEqual(ics["Content-Type"], "text/calendar; charset=utf-8")
+        body = ics.content
+        self.assertTrue(body.startswith("BEGIN:VCALENDAR\r\n"))
+        self.assertTrue(body.endswith("END:VCALENDAR\r\n"))
+        self.assertIn("SUMMARY:Lesung\\, Caf\xc3\xa9\; \xc3\xbcber Gletscher",
+                      body)
+        self.assertIn("UID:meeting-%d@" % meeting["id"], body)
+        for line in body.split("\r\n"):
+            self.assertLessEqual(len(line), 75)
+        self.assertRegexpMatches(body, r"DTSTART:\d{8}T\d{6}Z")
+        # the feed of the space, unfolded, has the link of the space
+        feed = self.client.get(self.url("space_calendar")).content
+        self.assertIn(self.token, feed.replace("\r\n ", ""))
+
+    def test_not_valid(self):
+        self.assertEqual(self.plan(length=0).status_code, 400)
+        self.assertEqual(self.plan(length=60 * 30).status_code, 400)
+        self.assertEqual(self.plan(hours=-5).status_code, 400)
+        self.assertEqual(self.post(self.url("space_meeting_new"), {
+            "title": "x", "starts_at": "2026-12-01T10:00:00",
+            "ends_at": "2026-12-01T11:00:00"}).status_code, 400)  # no zone
+
+    def test_a_due_meeting_becomes_the_session(self):
+        meeting = self.result(self.plan(hours=0.5))["meeting"]
+        session = self.result(self.post(self.url("space_session_new"), {
+            "title": "", "meeting": meeting["id"]}))["session"]
+        self.assertEqual(session["title"], u"Lesung, Café; über Gletscher")
+        from spaces.models import Meeting
+        self.assertEqual(Meeting.objects.get(pk=meeting["id"]).session_id,
+                         session["id"])
+        md = self.client.get(self.url("space_session_export",
+                                      session["id"])).content.decode("utf-8")
+        self.assertIn(u"planned", md)
+
+    def test_a_later_meeting_does_not_start(self):
+        meeting = self.result(self.plan(hours=30))["meeting"]
+        self.post(self.url("space_session_new"), {"meeting": meeting["id"]})
+        from spaces.models import Meeting
+        self.assertIsNone(Meeting.objects.get(pk=meeting["id"]).session_id)
+
+    def test_remove(self):
+        meeting = self.result(self.plan())["meeting"]
+        self.post(self.url("space_meeting_remove", meeting["id"]))
+        self.assertEqual(self.result(self.client.get(
+            self.url("space_state")))["meetings"], [])
+        self.assertTrue(LogEntry.objects.filter(
+            action="meeting_removed").exists())
+
+    def test_fold_keeps_characters_whole(self):
+        from spaces.calendar import fold
+        line = u"DESCRIPTION:" + u"é" * 80
+        folded = fold(line)
+        for part in folded.split(b"\r\n"):
+            self.assertLessEqual(len(part), 75)
+            part.decode("utf-8")  # no broken character
+        self.assertEqual(folded.replace(b"\r\n ", b"").decode("utf-8"), line)
