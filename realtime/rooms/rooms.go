@@ -9,6 +9,12 @@
 // Changes from upstream: all room state is guarded by one mutex, the send
 // channel is closed exactly once, sends never block the relay, and messages
 // from users that have not joined a room are dropped instead of panicking.
+//
+// Keepalive: a client may send {"type":"cmd","data":"{\"action\":\"ping\"}"}.
+// The relay answers {"type":"pong"} to that client only and relays nothing.
+// After its first ping, a client that is silent for ReadTimeout is dropped,
+// so a phone that lost its network does not stay in the room as a person
+// nobody can reach. Clients that never ping keep the old behaviour.
 package rooms
 
 import (
@@ -28,6 +34,10 @@ const (
 	MaxNameLength   = 255
 	sendBuffer      = 256
 )
+
+// ReadTimeout is how long a client that pings may stay silent. Clients ping
+// every 25 seconds.
+var ReadTimeout = 70 * time.Second
 
 type Room struct {
 	Name  string           `json:"name"`
@@ -179,6 +189,8 @@ func (u *User) handle(message Message) {
 			if u.Room != nil {
 				u.SendInfo()
 			}
+		case "ping":
+			u.Send(Message{Type: "pong"})
 		case "nick":
 			if len(cmd.Data) > MaxNameLength {
 				return
@@ -204,14 +216,30 @@ func (u *User) handle(message Message) {
 	}
 }
 
+// isPing tells a keepalive command apart without taking the lock.
+func isPing(message Message) bool {
+	if message.Type != "cmd" {
+		return false
+	}
+	var cmd Cmd
+	return json.Unmarshal([]byte(message.Data), &cmd) == nil && cmd.Action == "ping"
+}
+
 func (u *User) reader() {
+	keepalive := false
 	for {
+		if keepalive {
+			u.ws.SetReadDeadline(time.Now().Add(ReadTimeout))
+		}
 		var message Message
 		if err := websocket.JSON.Receive(u.ws, &message); err != nil {
 			if err != io.EOF {
-				log.Println("invalid message", err)
+				log.Println("invalid message or silent client", err)
 			}
 			return
+		}
+		if !keepalive && isPing(message) {
+			keepalive = true
 		}
 		u.handle(message)
 	}

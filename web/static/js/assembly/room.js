@@ -92,20 +92,47 @@
             this.start();
         }
 
-        // a connection that is still not up gets fresh candidates
-        this.restarts = 0;
+        // A connection that is still not up gets a new try: fresh
+        // candidates, and a new offer when the last one got no answer (a
+        // lost offer or answer would otherwise leave us waiting for good).
+        // The wait doubles after each try, up to a minute; it never stops.
+        this.backoff = FIRST_TRY;
+        this.nextTry = Date.now() + this.backoff;
         this.watchdog = setInterval(function () {
-            if (pc.connectionState === "connected") {
-                _this.restarts = 0;
-            } else if (!_this.polite && _this.restarts < 5 &&
-                       pc.signalingState === "stable") {
-                _this.restarts++;
-                pc.restartIce();
+            if (_this.isConnected()) {
+                _this.backoff = FIRST_TRY;
+                _this.nextTry = Date.now() + _this.backoff;
+            } else if (!_this.polite && Date.now() >= _this.nextTry) {
+                _this.nextTry = Date.now() + _this.backoff;
+                _this.backoff = Math.min(_this.backoff * 2, LAST_TRY);
+                _this.retry();
             }
-        }, 5000);
+        }, 2000);
     }
 
+    var FIRST_TRY = 10000, LAST_TRY = 60000;
+
     Peer.prototype = {
+        isConnected: function () {
+            var pc = this.pc,
+                state = pc.connectionState || pc.iceConnectionState;
+            return state === "connected" || state === "completed";
+        },
+
+        retry: async function () {
+            var pc = this.pc;
+            try {
+                if (pc.signalingState === "have-local-offer") {
+                    await pc.setLocalDescription({type: "rollback"});
+                }
+                if (pc.signalingState === "stable") {
+                    pc.restartIce();  // fires negotiationneeded: a new offer
+                }
+            } catch (error) {
+                console.warn("retry failed: " + error.name + ": " + error.message);
+            }
+        },
+
         start: function () {
             var _this = this, room = this.room;
             this.started = true;
@@ -215,7 +242,26 @@
         this.tracks = {audio: null, video: null};
         this.localStream = new MediaStream();
         this.retry = 1000;
+        this.reconnectTimer = null;
+        this.keepalive = null;
+        var _this = this;
+        // a phone that comes back to the page reconnects now, not after
+        // the back-off
+        document.addEventListener("visibilitychange", function () {
+            if (!document.hidden && _this.reconnectTimer) {
+                clearTimeout(_this.reconnectTimer);
+                _this.reconnectTimer = null;
+                _this.retry = 1000;
+                _this.connect();
+            }
+        });
     }
+
+    // Keepalive: a ping every PING_EVERY. A relay that answers with pong is
+    // expected to answer again; with no message for SILENT_AFTER the
+    // connection is dead (a phone that changed network, a proxy), and we
+    // reconnect. Older relays do not answer, and then nothing changes.
+    var PING_EVERY = 25000, SILENT_AFTER = 60000;
 
     Room.resolveUrl = function (url) {
         var protocol = location.protocol === "https:" ? "wss:" : "ws:";
@@ -242,9 +288,27 @@
 
         ws.onopen = function () {
             _this.retry = 1000;
+            _this.lastSeen = Date.now();
+            _this.pongs = false;
+            clearInterval(_this.keepalive);
+            _this.keepalive = setInterval(function () {
+                if (_this.ws !== ws || ws.readyState !== WebSocket.OPEN) {
+                    return;
+                }
+                if (_this.pongs && Date.now() - _this.lastSeen > SILENT_AFTER) {
+                    ws.close();
+                    return;
+                }
+                ws.send(JSON.stringify({type: "cmd", data: JSON.stringify({action: "ping"})}));
+            }, PING_EVERY);
         };
         ws.onmessage = function (event) {
             var message = JSON.parse(event.data), data = message.data;
+            _this.lastSeen = Date.now();
+            if (message.type === "pong") {
+                _this.pongs = true;
+                return;
+            }
             if (message.type === "init") {
                 _this.id = data;
                 _this.command("nick", _this.nick);
@@ -269,10 +333,16 @@
             _this.emit(message.type, message.from, data);
         };
         ws.onclose = function () {
+            if (_this.ws !== ws) {
+                return;  // an older connection, already replaced
+            }
+            clearInterval(_this.keepalive);
             _this.id = null;
             _this.updateUsers({});
             _this.emit("status", "offline");
-            setTimeout(function () {
+            clearTimeout(_this.reconnectTimer);
+            _this.reconnectTimer = setTimeout(function () {
+                _this.reconnectTimer = null;
                 _this.connect();
             }, _this.retry);
             _this.retry = Math.min(_this.retry * 2, 30000);

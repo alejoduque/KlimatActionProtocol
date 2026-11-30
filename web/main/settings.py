@@ -231,10 +231,19 @@ DEFAULT_PREMISE_VIEW = 'tree'
 # hostname on another port.
 REALTIME_WS_URL = None
 
-# WebRTC ICE servers. Empty means peers only find each other on the same
-# network (enough for a workshop in one room). Add your own STUN/TURN
-# (e.g. coturn) to connect people across networks without routing their
-# metadata through a third party:
+# WebRTC ICE servers. Without them, voice and video often fail even on one
+# wifi (browsers hide local addresses) and never pass between networks
+# (4G, carrier NAT). Run your own coturn (realtime/coturn/install.sh) and set
+# TURN_HOST and TURN_SECRET (coturn's static-auth-secret): every page then
+# gets credentials that expire after TURN_TTL seconds (main/ice.py).
+# TURN_TLS: coturn also listens with TLS on 5349 (for networks that only
+# let https out).
+TURN_HOST = None   # e.g. 'klap.example.org'
+TURN_SECRET = None
+TURN_TTL = 24 * 3600
+TURN_TLS = True
+
+# Used only when TURN_SECRET is not set, as it is:
 # [{"urls": ["stun:turn.example.org:3478"]},
 #  {"urls": ["turn:turn.example.org:3478"], "username": "u", "credential": "p"}]
 ICE_SERVERS = []

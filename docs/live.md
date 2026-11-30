@@ -149,11 +149,31 @@ REALTIME_WS_URL = ':8001/_rooms'  # same hostname as the page, port 8001
 - **HTTPS.** Browsers give the camera and the microphone only to `https://`
   pages or `localhost`. On plain `http://`, people can type and add reasons,
   but cannot send sound or pictures.
-- **Networks.** `ICE_SERVERS` is empty, so voice and video connect people on
-  the same network (a room, the wifi of a bookshop) with no third party. To
-  connect people on different networks, run a STUN/TURN server (for example
-  coturn) and add it to `ICE_SERVERS`. Typing and reasons go through the
-  relay and work on all networks.
+- **Networks: install TURN.** Without a TURN relay, voice and video often
+  fail, also on one wifi (browsers hide local addresses, and many wifis keep
+  devices apart), and they never pass between networks (4G, carrier NAT).
+  Run your own coturn on the server, with no third party:
+
+  ```sh
+  sudo bash realtime/coturn/install.sh klap.example.org
+  ```
+
+  It installs coturn with a shared secret, opens 3478 (udp+tcp), 5349 (tls)
+  and 49160–49200 (udp) in ufw, and writes `TURN_HOST` and `TURN_SECRET` to
+  `settings_local.py`. Each page then gets a TURN login that expires after
+  `TURN_TTL` (24 h; `web/main/ice.py`). A firewall of the hosting provider
+  must open the same ports. The script prints a test. On the page, a person
+  with "no connection" in their tile cannot be reached: that is the sign
+  that TURN is missing or blocked. Typing and reasons go through the relay
+  and work on all networks.
+- **Devices.** "allow camera and microphone" asks the browser once for both,
+  then shows a check: a sound meter and the choice of devices. When the
+  system blocks the browser (Android: Settings, Apps, the browser,
+  Permissions), the strip says where to allow it for that system and that
+  browser. In-app windows (WhatsApp, Instagram…) cannot use devices: the
+  strip says to open the link in a browser. Each tile has a sound meter, so
+  people see that sound arrives, also when the browser holds it back (then
+  one touch on the page lets it play).
 - **Size.** The mesh is good for approximately 6–8 people with video. Ascii
   and sound only can be more. Typing has no practical limit.
 - **Names.** Each person writes a name in the room. KLAP keeps the name on

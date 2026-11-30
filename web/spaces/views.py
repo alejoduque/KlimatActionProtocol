@@ -25,6 +25,7 @@ from django.utils.translation import get_language, ugettext as _
 from django.views.decorators.csrf import csrf_exempt
 from django.views.generic import View
 
+from main.ice import ice_servers
 from premises.models import Contention
 from spaces import anarlog, categorize, filetypes
 from spaces.models import (Category, ChatMessage, Item, LogEntry,
@@ -211,7 +212,7 @@ class SpaceDetailView(SpaceView):
         return {
             "room": space.room,
             "wsUrl": settings.REALTIME_WS_URL,
-            "iceServers": settings.ICE_SERVERS,
+            "iceServers": ice_servers(request.user),
             "csrfToken": get_token(request),
             "name": name_of(request.user),
             # a guest without a name is asked for one before the chat

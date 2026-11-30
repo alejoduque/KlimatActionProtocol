@@ -109,7 +109,8 @@ Settings, with their defaults: `SPACE_MAX_FILE_BYTES` (20 MB; also change
 `SPACE_MAX_TEXT`, `SPACE_CREATE_PER_HOUR`, `SPACE_UPLOADS_PER_HOUR`,
 `SPACE_MESSAGES_PER_HOUR`.
 
-- **Calls between networks need a TURN server.** See "Before a workshop" in
+- **Calls need a TURN server**, between networks and often also on one wifi.
+  Run `sudo bash realtime/coturn/install.sh HOST`; see "Before a workshop" in
   [live.md](live.md). Chat, files and notes work without one.
 - **A link that leaks opens the space** until someone makes a new one. Only the
   person who made the space, or staff, can do that. A guest who loses their

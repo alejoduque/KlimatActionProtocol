@@ -13,6 +13,7 @@
     "use strict";
 
     var assembly = arguman.assembly = arguman.assembly || {};
+    var platform = assembly.platform || {}, help = assembly.deviceHelp;
 
     var ASCII_FPS = 8,
         RELAY_EVERY = 4,  // frames through the relay at ASCII_FPS / RELAY_EVERY
@@ -31,6 +32,7 @@
             busy: gettext("The microphone does not answer. Perhaps another application uses it, for example a video call. Close that application, and try again."),
             lost: gettext("The microphone stopped. Perhaps it was unplugged, or another application took it."),
             silent: gettext("The microphone gives no sound. Perhaps it is muted in the system or on the headset."),
+            quiet: gettext("We hear nothing from your microphone. Perhaps it is muted on the headset or in the system. Choose another microphone under \"check devices\"."),
             other: gettext("The microphone did not start (%(error)s).")
         },
         video: {
@@ -50,6 +52,33 @@
     var CONSTRAINTS = {
         audio: {audio: {echoCancellation: true, noiseSuppression: true}},
         video: {video: {width: {ideal: 640}, height: {ideal: 480}}}
+    };
+
+    // codes of PROBLEMS with nothing to try again
+    var NO_RETRY = /^(asking|silent|quiet|insecure|inapp)$/;
+
+    // the constraints of a kind, with the device the person chose
+    function constraints(kind) {
+        var wanted = {}, chosen = storage("klap.live.device." + kind);
+        Object.keys(CONSTRAINTS[kind][kind]).forEach(function (key) {
+            wanted[key] = CONSTRAINTS[kind][kind][key];
+        });
+        if (chosen) {
+            wanted.deviceId = {ideal: chosen};
+        }
+        return wanted;
+    }
+
+    function noMediaCode() {
+        return platform.inApp ? "inapp" : "insecure";
+    }
+
+    // the state of the connection to a person, when it is not up
+    var LINKS = {
+        "new": [gettext("connecting…"), ""],
+        "checking": [gettext("connecting…"), gettext("Your browsers look for a way to each other.")],
+        "disconnected": [gettext("connection lost, trying again…"), gettext("The network changed or is slow. KLAP tries again.")],
+        "failed": [gettext("no connection"), gettext("Voice and video cannot pass between you and this person. Perhaps a firewall blocks them, or the server has no TURN relay: tell the person who runs KLAP. Chat, files and notes still work.")]
     };
 
     function el(tag, className, text) {
@@ -133,12 +162,13 @@
 
     // one live track of the kind, or an error with a code of PROBLEMS
     function acquire(kind) {
-        var devices = navigator.mediaDevices, plain = {};
+        var devices = navigator.mediaDevices, plain = {}, preferred = {};
         if (window.isSecureContext === false || !devices || !devices.getUserMedia) {
-            return Promise.reject(problem("insecure"));
+            return Promise.reject(problem(noMediaCode()));
         }
         plain[kind] = true;
-        return devices.getUserMedia(CONSTRAINTS[kind]).catch(function (error) {
+        preferred[kind] = constraints(kind);
+        return devices.getUserMedia(preferred).catch(function (error) {
             // a device that cannot do what we prefer is still a device
             if (error && (error.name === "OverconstrainedError" ||
                           error.name === "ConstraintNotSatisfiedError")) {
@@ -174,6 +204,9 @@
         this.wanted = {audio: false, video: "off"};
         this.asking = {audio: false, video: false};
         this.problems = {audio: null, video: null};
+        // the browser lets this site use the device (as far as we know)
+        this.granted = {audio: false, video: false};
+        this.meters = {};
         // inverted (AA-lib's inversion): dark text on paper, like the rest of KLAP
         this.renderer = new assembly.ascii.Renderer({cols: 72, inversion: true});
         this.frameCount = 0;
@@ -195,6 +228,20 @@
 
             // the microphone and the camera: always on the page
             var media = el("div", "strip-media");
+
+            // one press asks for both, and opens a check of the devices
+            this.allowButton = button("media-allow", "", "allow");
+            this.allowButton.title = gettext("Let this page use your camera and your microphone, and test them. They stay off until you turn them on.");
+            media.appendChild(this.allowButton);
+            media.appendChild(this.buildDevices());
+
+            // when the browser does not play sound before a touch
+            this.soundEl = el("p", "strip-sound");
+            this.soundEl.appendChild(document.createTextNode(gettext("The browser holds back the sound of the others.") + " "));
+            this.soundEl.appendChild(button("link", gettext("enable sound"), "sound"));
+            this.soundEl.hidden = true;
+            media.appendChild(this.soundEl);
+
             this.micButton = button("media-toggle", "", "mic");
             this.micButton.title = gettext("Turn your microphone on or off. The browser asks for permission the first time.");
             media.appendChild(this.micButton);
@@ -270,8 +317,54 @@
             this.updateTile("me");
         },
 
+        buildDevices: function () {
+            var panel = this.devicesEl = el("div", "strip-devices");
+            panel.hidden = true;
+            panel.appendChild(el("strong", "devices-title", gettext("check devices")));
+
+            this.selects = {};
+            [["audio", gettext("microphone")], ["video", gettext("camera")]].forEach(function (pair) {
+                var label = el("label", "device-pick"), select = el("select");
+                select.setAttribute("data-kind", pair[0]);
+                label.appendChild(el("span", null, pair[1]));
+                label.appendChild(select);
+                panel.appendChild(label);
+                this.selects[pair[0]] = select;
+                if (pair[0] === "audio") {
+                    this.testVu = el("span", "device-vu");
+                    this.testVu.setAttribute("aria-hidden", "true");
+                    panel.appendChild(this.testVu);
+                }
+            }, this);
+
+            panel.appendChild(el("p", "strip-note", gettext("Speak: the bar moves when the microphone hears you. Then turn on the microphone and the camera with their buttons.")));
+            var network = help && help.network();
+            if (network) {
+                panel.appendChild(el("p", "strip-note", network));
+            }
+            panel.appendChild(button("link", gettext("close"), "devices-close"));
+            return panel;
+        },
+
         bind: function () {
             var _this = this, room = this.room;
+
+            // a touch anywhere lets the browser play sound
+            function unlock() {
+                assembly.resumeAudio && assembly.resumeAudio();
+                if (_this.soundBlocked) {
+                    _this.enableSound();
+                }
+            }
+            ["pointerdown", "keydown", "touchend"].forEach(function (type) {
+                document.addEventListener(type, unlock, true);
+            });
+
+            Object.keys(this.selects).forEach(function (kind) {
+                _this.selects[kind].addEventListener("change", function () {
+                    _this.chooseDevice(kind, this.value);
+                });
+            });
 
             this.container.addEventListener("click", function (event) {
                 var action = event.target.closest("[data-action]");
@@ -302,6 +395,19 @@
                     break;
                 case "sound":
                     _this.enableSound();
+                    break;
+                case "allow":
+                    if (_this.devicesEl.hidden) {
+                        _this.allow();
+                    } else {
+                        _this.closeDevices();
+                    }
+                    break;
+                case "devices-close":
+                    _this.closeDevices();
+                    break;
+                case "copylink":
+                    _this.copyLink(action);
                     break;
                 case "goto":
                     _this.options.onGoto(action.getAttribute("data-user"));
@@ -355,6 +461,13 @@
                 _this.updateStatus();
             });
             room.on("left", this.removePerson.bind(this));
+            room.on("peerstate", function (from, state) {
+                var person = _this.people[from];
+                if (person) {
+                    person.link = state;
+                    _this.updateTile(from);
+                }
+            });
             room.on("state", function (from, state) {
                 var person = _this.people[from] = _this.people[from] || {};
                 person.mic = !!state.mic;
@@ -375,14 +488,21 @@
                 if (!tile) {
                     return;
                 }
-                if (tile.video.srcObject !== stream) {
-                    tile.video.srcObject = stream;
-                    tile.audio.srcObject = stream;
+                // A new stream object when the tracks change: some browsers
+                // do not play a track added to a stream already playing
+                // (the camera turned on after the microphone).
+                var tracks = stream.getTracks().filter(function (t) {
+                        return t.readyState === "live";
+                    }),
+                    key = tracks.map(function (t) { return t.id; }).sort().join(",");
+                if (tile.trackKey !== key) {
+                    tile.trackKey = key;
+                    var fresh = new MediaStream(tracks);
+                    tile.video.srcObject = fresh;
+                    tile.audio.srcObject = fresh;
+                    _this.startMeter(from, fresh);
                 }
-                tile.audio.play().catch(function () {
-                    _this.soundBlocked = true;
-                    _this.updateStatus();
-                });
+                _this.playSound(tile);
                 _this.updateTile(from);
             });
         },
@@ -400,6 +520,16 @@
                 }).observe(root);
             }
 
+            // no camera or microphone in this window at all: say it at once
+            if (window.isSecureContext === false || !devices || !devices.getUserMedia) {
+                this.setProblem("audio", noMediaCode());
+                if (platform.inApp) {
+                    this.setProblem("video", null);  // one message is enough
+                } else {
+                    this.setProblem("video", "insecure");
+                }
+            }
+
             ["audio", "video"].forEach(function (kind) {
                 permissionStatus(kind).then(function (status) {
                     if (!status) {
@@ -407,6 +537,8 @@
                     }
                     function check() {
                         var current = _this.problems[kind];
+                        _this.granted[kind] = status.state === "granted";
+                        _this.updateControls();
                         if (status.state === "denied") {
                             // say it before the person presses the button
                             _this.setProblem(kind, "blocked");
@@ -421,6 +553,9 @@
 
             if (devices && devices.addEventListener) {
                 devices.addEventListener("devicechange", function () {
+                    if (!_this.devicesEl.hidden) {
+                        _this.fillDevices();
+                    }
                     ["audio", "video"].forEach(function (kind) {
                         var current = _this.problems[kind];
                         if (current && current.code === "missing") {
@@ -454,6 +589,9 @@
         removePerson: function (id) {
             delete this.people[id];
             if (this.tiles[id]) {
+                if (this.tiles[id].meter) {
+                    this.tiles[id].meter.stop();
+                }
                 this.tiles[id].el.remove();
                 delete this.tiles[id];
             }
@@ -479,22 +617,271 @@
             } else {
                 status.textContent = gettext("connecting…");
             }
-            if (this.soundBlocked) {
-                status.appendChild(document.createTextNode(" "));
-                status.appendChild(button("link", gettext("enable sound"), "sound"));
-            }
+            this.soundEl.hidden = !this.soundBlocked;
             this.updateFold();
+        },
+
+        playSound: function (tile) {
+            var _this = this;
+            if (!tile.audio.srcObject) {
+                return;
+            }
+            var playing = tile.audio.play();
+            if (playing && playing.catch) {
+                playing.catch(function (error) {
+                    if (error && error.name === "NotAllowedError") {
+                        _this.soundBlocked = true;
+                        _this.updateStatus();
+                    }
+                });
+            }
         },
 
         enableSound: function () {
             var _this = this;
             this.soundBlocked = false;
+            assembly.resumeAudio && assembly.resumeAudio();
             Object.keys(this.tiles).forEach(function (id) {
                 if (id !== "me") {
-                    _this.tiles[id].audio.play().catch(function () {});
+                    _this.playSound(_this.tiles[id]);
                 }
             });
             this.updateStatus();
+        },
+
+        // a sound meter on a tile: what the others hear of you, and what
+        // arrives from each of them (sound that arrives but is not heard
+        // is a problem of this computer, not of the connection)
+        startMeter: function (id, stream) {
+            var tile = this.tiles[id], _this = this;
+            if (!tile || !assembly.Meter) {
+                return;
+            }
+            if (tile.meter) {
+                tile.meter.stop();
+                tile.meter = null;
+            }
+            if (!stream || !stream.getAudioTracks().length) {
+                return;
+            }
+            var options = {label: gettext("sound") + " "};
+            if (id === "me") {
+                options.onSilence = function () {
+                    if (_this.me.mic && !_this.problems.audio) {
+                        _this.setProblem("audio", "quiet");
+                    }
+                };
+                options.onSound = function () {
+                    var current = _this.problems.audio;
+                    if (current && current.code === "quiet") {
+                        _this.setProblem("audio", null);
+                    }
+                };
+            }
+            tile.meter = new assembly.Meter(stream, tile.vu, options);
+        },
+
+        // ------------------------------------------------ allow and check
+
+        // Asks for the camera and the microphone with one question of the
+        // browser. When that fails (one device is missing, busy or refused)
+        // it asks for each alone, so the other one still works.
+        allow: function () {
+            var _this = this, devices = navigator.mediaDevices;
+            assembly.resumeAudio && assembly.resumeAudio();
+            if (window.isSecureContext === false || !devices || !devices.getUserMedia) {
+                this.setProblem("audio", noMediaCode());
+                return;
+            }
+            this.asking.audio = this.asking.video = true;
+            this.updateControls();
+
+            function one(kind) {
+                var wanted = {};
+                wanted[kind] = constraints(kind);
+                return devices.getUserMedia(wanted).then(function (stream) {
+                    return {kind: kind, stream: stream};
+                }, function (error) {
+                    return diagnose(kind, error).then(function (code) {
+                        return {kind: kind, code: code,
+                                detail: error && (error.name || String(error))};
+                    });
+                });
+            }
+
+            devices.getUserMedia({audio: constraints("audio"), video: constraints("video")})
+                .then(function (stream) {
+                    return [{kind: "audio", stream: stream}, {kind: "video", stream: stream}];
+                }, function (error) {
+                    return diagnose("audio", error).then(function (code) {
+                        // the person said no: do not ask again and again
+                        if (/^(refused|dismissed|blocked)$/.test(code)) {
+                            var detail = error && error.name;
+                            return [{kind: "audio", code: code, detail: detail},
+                                    {kind: "video", code: code, detail: detail}];
+                        }
+                        // one device is missing, busy, or blocked by the
+                        // system: each alone, so the other one still works
+                        return one("audio").then(function (audio) {
+                            return one("video").then(function (video) {
+                                return [audio, video];
+                            });
+                        });
+                    });
+                })
+                .then(function (results) {
+                    var testAudio = null;
+                    _this.asking.audio = _this.asking.video = false;
+                    results.forEach(function (result) {
+                        if (result.stream) {
+                            _this.granted[result.kind] = true;
+                            _this.setProblem(result.kind, null);
+                            result.stream.getTracks().forEach(function (track) {
+                                if (track.kind === "audio" && result.kind === "audio" && !testAudio) {
+                                    testAudio = track;  // for the meter
+                                } else if (track !== testAudio) {
+                                    track.stop();
+                                }
+                            });
+                        } else {
+                            _this.setProblem(result.kind, result.code, result.detail);
+                        }
+                    });
+                    _this.updateControls();
+                    if (_this.granted.audio || _this.granted.video) {
+                        _this.openDevices(testAudio);
+                    } else if (testAudio) {
+                        testAudio.stop();
+                    }
+                });
+        },
+
+        openDevices: function (testAudio) {
+            this.devicesEl.hidden = false;
+            this.allowButton.setAttribute("aria-expanded", "true");
+            this.fillDevices();
+            this.startTest(testAudio);
+            this.updateControls();
+        },
+
+        closeDevices: function () {
+            this.devicesEl.hidden = true;
+            this.allowButton.setAttribute("aria-expanded", "false");
+            this.stopTest();
+            this.updateControls();
+        },
+
+        // the meter of the check: the microphone that is on, or a test one
+        startTest: function (testAudio) {
+            var _this = this, devices = navigator.mediaDevices;
+            this.stopTest();
+            var live = this.room.tracks.audio;
+            if (live) {
+                testAudio && testAudio.stop();
+                this.testMeter = new assembly.Meter(new MediaStream([live]), this.testVu,
+                                                    {label: gettext("microphone") + " "});
+                return;
+            }
+            var ready = testAudio ? Promise.resolve(testAudio)
+                : this.granted.audio && devices
+                    ? devices.getUserMedia({audio: constraints("audio")}).then(function (stream) {
+                        return stream.getAudioTracks()[0];
+                    }, function () { return null; })
+                    : Promise.resolve(null);
+            ready.then(function (track) {
+                if (!track) {
+                    return;
+                }
+                if (_this.devicesEl.hidden) {
+                    track.stop();
+                    return;
+                }
+                _this.testTrack = track;
+                _this.testMeter = new assembly.Meter(new MediaStream([track]), _this.testVu,
+                                                     {label: gettext("microphone") + " "});
+            });
+        },
+
+        stopTest: function () {
+            if (this.testMeter) {
+                this.testMeter.stop();
+                this.testMeter = null;
+            }
+            if (this.testTrack) {
+                this.testTrack.stop();
+                this.testTrack = null;
+            }
+        },
+
+        // the devices in the lists; names show only after permission
+        fillDevices: function () {
+            var _this = this, devices = navigator.mediaDevices;
+            if (!devices || !devices.enumerateDevices) {
+                return;
+            }
+            devices.enumerateDevices().then(function (list) {
+                [["audio", "audioinput", gettext("microphone %(n)s")],
+                 ["video", "videoinput", gettext("camera %(n)s")]].forEach(function (spec) {
+                    var select = _this.selects[spec[0]],
+                        chosen = storage("klap.live.device." + spec[0]),
+                        current = _this.currentDevice(spec[0]),
+                        found = list.filter(function (d) { return d.kind === spec[1]; });
+                    select.textContent = "";
+                    found.forEach(function (device, index) {
+                        var option = el("option", null, device.label ||
+                            interpolate(spec[2], {n: index + 1}, true));
+                        option.value = device.deviceId;
+                        option.selected = device.deviceId === (current || chosen);
+                        select.appendChild(option);
+                    });
+                    if (!found.length) {
+                        var none = el("option", null, gettext("none found"));
+                        none.value = "";
+                        select.appendChild(none);
+                    }
+                    select.disabled = found.length < 2;
+                });
+            }).catch(function () {});
+        },
+
+        currentDevice: function (kind) {
+            var track = kind === "audio" ? this.room.tracks.audio || this.testTrack : this.camTrack;
+            try {
+                return track && track.getSettings && track.getSettings().deviceId;
+            } catch (e) {
+                return null;
+            }
+        },
+
+        // another device: remembered here, and used at once when it is on
+        chooseDevice: function (kind, deviceId) {
+            storage("klap.live.device." + kind, deviceId);
+            if (kind === "audio") {
+                if (this.me.mic) {
+                    this.stopTrack("audio");
+                    this.me.mic = false;
+                    this.setMic(true);
+                } else if (!this.devicesEl.hidden) {
+                    this.startTest(null);
+                }
+            } else if (this.camTrack) {
+                var mode = this.me.cam;
+                this.stopTrack("video");
+                this.setCam(mode === "off" ? this.lastCam || "video" : mode);
+            }
+        },
+
+        copyLink: function (target) {
+            var done = function () {
+                target.textContent = gettext("link copied");
+            };
+            try {
+                navigator.clipboard.writeText(location.href).then(done, function () {
+                    window.prompt(gettext("Copy this link:"), location.href);
+                });
+            } catch (e) {
+                window.prompt(gettext("Copy this link:"), location.href);
+            }
         },
 
         sendState: function () {
@@ -531,6 +918,9 @@
                 }
                 tile.caption = el("div", "tile-caption");
                 tile.el.appendChild(tile.caption);
+                tile.vu = el("div", "tile-vu");
+                tile.vu.setAttribute("aria-hidden", "true");
+                tile.el.appendChild(tile.vu);
                 if (me) {
                     tile.el.classList.add("is-me");
                     this.tilesEl.insertBefore(tile.el, this.tilesEl.firstChild);
@@ -555,6 +945,12 @@
             tile.caption.appendChild(el("span", "tile-name", me ? interpolate(gettext("%(name)s (you)"), {name: name}, true) : name));
             tile.caption.appendChild(el("span", "tile-mic" + (person.mic ? " is-on" : ""),
                                         person.mic ? gettext("mic on") : gettext("muted")));
+            var link = !me && LINKS[person.link];
+            if (link) {
+                var state = el("span", "tile-link", link[0]);
+                state.title = link[1];
+                tile.caption.appendChild(state);
+            }
             var writing = this.options.writingLabel(id);
             if (writing) {
                 var go = button("tile-writing link", writing, me ? null : "goto");
@@ -569,6 +965,12 @@
             mic.textContent = asking.audio ? gettext("microphone: asking…")
                 : this.me.mic ? gettext("microphone: on") : gettext("microphone: off");
             mic.setAttribute("aria-pressed", this.me.mic);
+            var granted = this.granted.audio && this.granted.video;
+            this.allowButton.textContent = this.asking.audio && this.asking.video
+                ? gettext("asking…")
+                : !this.devicesEl.hidden ? gettext("close the check")
+                : granted ? gettext("check devices") : gettext("allow camera and microphone");
+            this.allowButton.classList.toggle("is-granted", granted);
             this.camLabel.textContent = asking.video ? gettext("camera: asking…") : gettext("camera:");
             Object.keys(this.camButtons).forEach(function (mode) {
                 this.camButtons[mode].setAttribute("aria-pressed", this.me.cam === mode);
@@ -593,15 +995,39 @@
             if (!code) {
                 return;
             }
-            line.appendChild(document.createTextNode(interpolate(
-                PROBLEMS[kind][code] || PROBLEMS[kind].other,
-                {error: current && current.detail || ""}, true)));
-            if (code !== "asking" && code !== "silent" && code !== "insecure") {
+            line.appendChild(document.createTextNode(this.problemText(kind, code, current)));
+            if (code === "inapp") {
+                line.appendChild(document.createTextNode(" "));
+                line.appendChild(button("link", gettext("copy the link"), "copylink"));
+            } else if (!NO_RETRY.test(code)) {
                 var retry = button("link", gettext("try again"), "retry");
                 retry.setAttribute("data-kind", kind);
                 line.appendChild(document.createTextNode(" "));
                 line.appendChild(retry);
             }
+        },
+
+        // the words for a problem, for this system and this browser
+        problemText: function (kind, code, current) {
+            var mobile = platform.android || platform.ios;
+            if (help) {
+                if (code === "system") {
+                    return help.system();
+                }
+                if (code === "inapp") {
+                    return help.inApp();
+                }
+                if (code === "blocked" && mobile) {
+                    return help.site();
+                }
+            }
+            var text = interpolate(PROBLEMS[kind][code] || PROBLEMS[kind].other,
+                                   {error: current && current.detail || ""}, true);
+            // Android does not let the browser ask when the system said no
+            if (code === "refused" && platform.android && help) {
+                text += " " + help.system();
+            }
+            return text;
         },
 
         // ask for a device, and show what happens while the person waits
@@ -676,6 +1102,11 @@
                 _this.guard("audio", track);
                 _this.room.setTrack("audio", track);
                 _this.me.mic = true;
+                _this.granted.audio = true;
+                _this.startMeter("me", new MediaStream([track]));
+                if (!_this.devicesEl.hidden) {
+                    _this.startTest(null);
+                }
                 _this.afterMediaChange();
                 _this.enableSound();
                 if (track.muted) {
@@ -705,6 +1136,7 @@
                         return null;
                     }
                     _this.guard("video", track);
+                    _this.granted.video = true;
                     _this.camTrack = track;
                     _this.localVideo.srcObject = new MediaStream([track]);
                     return track;
@@ -726,6 +1158,12 @@
             if (kind === "video") {
                 this.camTrack = null;
                 this.localVideo.srcObject = null;
+            } else {
+                this.startMeter("me", null);
+                var current = this.problems.audio;
+                if (current && current.code === "quiet") {
+                    this.setProblem("audio", null);
+                }
             }
             this.room.setTrack(kind, null);
             if (track) {

@@ -614,3 +614,38 @@ class AnarlogHookTest(SpaceTestCase):
         state = self.client.get(self.url("space_state"))
         self.assertNotIn("whsec_new", state.content)
         self.assertTrue(self.result(state)["anarlogHook"])
+
+
+class IceTest(TestCase):
+    def test_turn_credentials_as_coturn_checks_them(self):
+        from main.ice import turn_credentials
+        username, credential = turn_credentials("s3cret", 7, 3600, now=1000)
+        self.assertEqual(username, "4600:7")
+        # coturn (use-auth-secret): base64(hmac-sha1(secret, username))
+        import base64
+        expected = base64.b64encode(
+            hmac.new("s3cret", "4600:7", hashlib.sha1).digest())
+        self.assertEqual(credential, expected)
+
+    @override_settings(TURN_SECRET=None, TURN_HOST=None,
+                       ICE_SERVERS=[{"urls": ["stun:x.org"]}])
+    def test_without_secret_the_setting_is_used(self):
+        from main.ice import ice_servers
+        self.assertEqual(ice_servers(None), [{"urls": ["stun:x.org"]}])
+
+    @override_settings(TURN_SECRET="s", TURN_HOST="klap.example.org",
+                       TURN_TLS=True)
+    def test_pages_get_stun_and_turn(self):
+        from main.ice import ice_servers
+        servers = ice_servers(None)
+        self.assertEqual(servers[0]["urls"], ["stun:klap.example.org:3478"])
+        self.assertIn("turns:klap.example.org:5349?transport=tcp",
+                      servers[1]["urls"])
+        self.assertTrue(servers[1]["username"].endswith(":guest"))
+
+    @override_settings(TURN_SECRET="s", TURN_HOST="klap.example.org")
+    def test_space_page_has_turn(self):
+        self.client.get("/spaces/")
+        space = Space.objects.create(name="Call")
+        response = self.client.get(space.get_absolute_url())
+        self.assertIn("turn:klap.example.org:3478", response.content)

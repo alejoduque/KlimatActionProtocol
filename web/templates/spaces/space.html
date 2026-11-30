@@ -7,7 +7,7 @@
 {% block extra-meta %}
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="same-origin">
-    <link rel="stylesheet" href="{% static "css/live.css" %}?v=16" />
+    <link rel="stylesheet" href="{% static "css/live.css" %}?v=17" />
     <link rel="stylesheet" href="{% static "css/spaces.css" %}?v=4" />
 {% endblock %}
 
@@ -209,11 +209,12 @@
 {% block extra-scripts %}
 <script type="text/javascript" src="{% url "javascript_catalog" %}?language={{ LANGUAGE_CODE }}"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/ascii.js" %}"></script>
-<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/room.js" %}"></script>
-<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/presence.js" %}?v=3"></script>
+<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/room.js" %}?v=2"></script>
+<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/devices.js" %}?v=1"></script>
+<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/presence.js" %}?v=4"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/lib/yjs-13.6.27.min.js" %}"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/pad.js" %}?v=2"></script>
-<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/space.js" %}?v=4"></script>
+<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/space.js" %}?v=5"></script>
 <script type="text/javascript">
     new arguman.assembly.Space({{ space_config|safe }}).start();
 </script>

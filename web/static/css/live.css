@@ -918,6 +918,95 @@
     color: var(--ink);
 }
 
+/* allow camera and microphone :: one question, then a check */
+.live-strip button.media-allow {
+    border: 2px solid var(--ink);
+    background: var(--ink);
+    color: var(--paper);
+    padding: 5px 4px;
+    font-size: 13px;
+    font-weight: bold;
+    text-transform: none;
+    white-space: normal;
+}
+
+.live-strip button.media-allow:hover {
+    background: var(--paper);
+    color: var(--ink);
+}
+
+/* once allowed, it is only a way to the check */
+.live-strip button.media-allow.is-granted {
+    background: var(--paper);
+    color: var(--ink);
+    border-style: dashed;
+    font-weight: normal;
+}
+
+.strip-devices {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    border: 2px dashed var(--ink);
+    padding: 6px;
+}
+
+.strip-devices[hidden],
+.strip-sound[hidden] {
+    display: none;
+}
+
+.devices-title::before {
+    content: "// ";
+}
+
+.device-pick {
+    display: flex;
+    flex-direction: column;
+    color: var(--meta);
+}
+
+.live-strip .device-pick select {
+    font: 13px "Courier New", Courier, monospace;
+    border: 2px solid var(--ink);
+    border-radius: 0;
+    background: var(--paper);
+    color: var(--ink);
+    width: 100%;
+    max-width: 100%;
+    margin-top: 2px;
+}
+
+/* sound meters: "sound [####......]" */
+.device-vu,
+.tile-vu {
+    display: block;
+    font: 12px/1.2 "Courier New", Courier, monospace;
+    white-space: pre;
+    overflow: hidden;
+    color: var(--ink);
+}
+
+.tile-vu:empty {
+    display: none;
+}
+
+.strip-sound {
+    margin: 0;
+    font-weight: bold;
+    border-left: 4px solid var(--ink);
+    padding-left: 6px;
+}
+
+.tile-link {
+    color: var(--ink);
+    font-weight: bold;
+}
+
+.tile-link::before {
+    content: ":: ";
+}
+
 /* ------------------------------------------------------------- narrow */
 
 @media (max-width: 860px) {
@@ -974,6 +1063,25 @@
 
     .media-status {
         order: 4;
+        flex: 0 0 100%;
+    }
+
+    .live-strip button.media-allow {
+        order: 0;
+        padding: 6px 8px;
+    }
+
+    .live-strip button.media-allow:not(.is-granted) {
+        flex: 0 0 100%;
+    }
+
+    .strip-sound {
+        order: 0;
+        flex: 0 0 100%;
+    }
+
+    .strip-devices {
+        order: 5;
         flex: 0 0 100%;
     }
 

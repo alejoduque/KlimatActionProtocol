@@ -23,6 +23,7 @@ from django.db.models import Count
 from django.shortcuts import render
 
 from blog.models import Post
+from main.ice import ice_servers
 from premises.constants import MAX_PREMISE_CONTENT_LENGTH
 from premises.models import (Contention, Premise, Report, PREMISE_TYPES,
                              PREMISE_CLASSES, PREMISE_HELP, SEMANTIC,
@@ -117,7 +118,7 @@ class ContentionDetailView(DetailView):
         config = {
             "room": "klap:%s" % slug,
             "wsUrl": settings.REALTIME_WS_URL,
-            "iceServers": settings.ICE_SERVERS,
+            "iceServers": ice_servers(self.request.user),
             "maxLength": MAX_PREMISE_CONTENT_LENGTH,
             "treeUrl": "%s?partial=tree" % contention.get_absolute_url(),
             "dataUrl": reverse("contention_live_json", args=[slug]),

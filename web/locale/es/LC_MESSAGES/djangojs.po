@@ -534,3 +534,99 @@ msgstr "escribes como %(name)s ::"
 
 msgid "That did not work (error %(status)s). Try again."
 msgstr "Eso no funcionó (error %(status)s). Inténtalo de nuevo."
+
+msgid "this browser"
+msgstr "este navegador"
+
+msgid "Android does not let %(browser)s use the camera and the microphone. Open the Settings of the phone :: Apps :: %(browser)s :: Permissions. Allow Camera and Microphone. Then come back and press \"allow camera and microphone\"."
+msgstr "Android no deja que %(browser)s use la cámara y el micrófono. Abre los Ajustes del teléfono :: Aplicaciones :: %(browser)s :: Permisos. Permite Cámara y Micrófono. Después vuelve y pulsa \"permitir cámara y micrófono\"."
+
+msgid "iOS does not let %(browser)s use the camera and the microphone. Open Settings :: %(browser)s. Allow Camera and Microphone. Then reload this page."
+msgstr "iOS no deja que %(browser)s use la cámara y el micrófono. Abre Ajustes :: %(browser)s. Permite Cámara y Micrófono. Después recarga esta página."
+
+msgid "macOS does not let %(browser)s use the camera and the microphone. Open System Settings :: Privacy & Security :: Camera, and Microphone. Turn on %(browser)s. Then start the browser again."
+msgstr "macOS no deja que %(browser)s use la cámara y el micrófono. Abre Ajustes del Sistema :: Privacidad y seguridad :: Cámara, y Micrófono. Activa %(browser)s. Después abre de nuevo el navegador."
+
+msgid "Windows does not let %(browser)s use the camera and the microphone. Open Settings :: Privacy :: Camera, and Microphone. Allow apps (also desktop apps) to use them. Then try again."
+msgstr "Windows no deja que %(browser)s use la cámara y el micrófono. Abre Configuración :: Privacidad :: Cámara, y Micrófono. Permite que las aplicaciones (también las de escritorio) los usen. Después inténtalo de nuevo."
+
+msgid "The system does not let this browser use the camera and the microphone. Open the privacy settings of your computer or phone, allow them for this browser, and try again."
+msgstr "El sistema no deja que este navegador use la cámara y el micrófono. Abre los ajustes de privacidad de tu ordenador o teléfono, permítelos para este navegador e inténtalo de nuevo."
+
+msgid "In %(browser)s: touch the icon at the left of the address :: Permissions (or Site settings). Allow Camera and Microphone. Then reload the page."
+msgstr "En %(browser)s: toca el icono a la izquierda de la dirección :: Permisos (o Configuración del sitio). Permite Cámara y Micrófono. Después recarga la página."
+
+msgid "the browser"
+msgstr "el navegador"
+
+msgid "Click the icon at the left of the address. Allow the camera and the microphone. Then reload the page."
+msgstr "Haz clic en el icono a la izquierda de la dirección. Permite la cámara y el micrófono. Después recarga la página."
+
+msgid "This app opens links in its own window, and that window cannot use the camera or the microphone. Open this page in your browser (Chrome, Safari, Firefox or Brave): use the menu of the app, \"open in browser\", or copy the link."
+msgstr "Esta aplicación abre los enlaces en su propia ventana, y esa ventana no puede usar la cámara ni el micrófono. Abre esta página en tu navegador (Chrome, Safari, Firefox o Brave): usa el menú de la aplicación, \"abrir en el navegador\", o copia el enlace."
+
+msgid "If nobody hears or sees you: in Brave, open Settings :: Privacy and security :: WebRTC IP handling policy. Do not use \"Disable non-proxied UDP\"."
+msgstr "Si nadie te oye ni te ve: en Brave, abre Configuración :: Privacidad y seguridad :: Política de gestión de IP de WebRTC. No uses \"Deshabilitar UDP sin proxy\"."
+
+msgid "We hear nothing from your microphone. Perhaps it is muted on the headset or in the system. Choose another microphone under \"check devices\"."
+msgstr "No oímos nada de tu micrófono. Quizá está silenciado en los auriculares o en el sistema. Elige otro micrófono en \"comprobar dispositivos\"."
+
+msgid "Your browsers look for a way to each other."
+msgstr "Vuestros navegadores buscan un camino entre ellos."
+
+msgid "connection lost, trying again…"
+msgstr "conexión perdida, intentando de nuevo…"
+
+msgid "The network changed or is slow. KLAP tries again."
+msgstr "La red cambió o es lenta. KLAP lo intenta de nuevo."
+
+msgid "no connection"
+msgstr "sin conexión"
+
+msgid "Voice and video cannot pass between you and this person. Perhaps a firewall blocks them, or the server has no TURN relay: tell the person who runs KLAP. Chat, files and notes still work."
+msgstr "La voz y el vídeo no pueden pasar entre tú y esta persona. Quizá un cortafuegos los bloquea, o el servidor no tiene relé TURN: díselo a quien gestiona KLAP. El chat, los archivos y las notas siguen funcionando."
+
+msgid "Let this page use your camera and your microphone, and test them. They stay off until you turn them on."
+msgstr "Deja que esta página use tu cámara y tu micrófono, y pruébalos. Siguen apagados hasta que los enciendas."
+
+msgid "The browser holds back the sound of the others."
+msgstr "El navegador retiene el sonido de los demás."
+
+msgid "check devices"
+msgstr "comprobar dispositivos"
+
+msgid "microphone"
+msgstr "micrófono"
+
+msgid "Speak: the bar moves when the microphone hears you. Then turn on the microphone and the camera with their buttons."
+msgstr "Habla: la barra se mueve cuando el micrófono te oye. Después enciende el micrófono y la cámara con sus botones."
+
+msgid "sound"
+msgstr "sonido"
+
+msgid "microphone %(n)s"
+msgstr "micrófono %(n)s"
+
+msgid "camera %(n)s"
+msgstr "cámara %(n)s"
+
+msgid "none found"
+msgstr "no se encontró ninguno"
+
+msgid "link copied"
+msgstr "enlace copiado"
+
+msgid "Copy this link:"
+msgstr "Copia este enlace:"
+
+msgid "asking…"
+msgstr "preguntando…"
+
+msgid "close the check"
+msgstr "cerrar la comprobación"
+
+msgid "allow camera and microphone"
+msgstr "permitir cámara y micrófono"
+
+msgid "copy the link"
+msgstr "copiar el enlace"
