@@ -723,3 +723,82 @@ class RelationTest(SpaceTestCase):
     def test_page_knows_the_reason_types(self):
         content = self.client.get(self.space.get_absolute_url()).content
         self.assertIn('"class": "however"', content)
+
+
+class ArchiveTest(SpaceTestCase):
+    def setUp(self):
+        super(ArchiveTest, self).setUp()
+        self.session = self.result(self.post(self.url("space_session_new"), {
+            "title": u"Lesung"}))["session"]
+        sid = self.session["id"]
+        self.picture = self.result(self.upload(
+            filename=u"Glaciär photo.png", session=sid))["item"]
+        self.text = self.result(self.post(self.url("space_item_new"), {
+            "body": u"# Words\n\nwhat we mean", "title": u"Glossary",
+            "session": sid}))["item"]
+        # a link shared before, and again in this session's chat
+        self.post(self.url("space_chat_post"), {"text": "https://ipcc.ch/a"})
+        self.post(self.url("space_chat_post"), {
+            "text": "again https://ipcc.ch/a", "session": sid})
+        gone = self.result(self.post(self.url("space_item_new"), {
+            "body": u"secret draft", "title": u"Draft", "session": sid}))["item"]
+        self.post(self.url("space_item_remove", gone["id"]))
+        PadRevision.objects.create(session_id=sid, state=b"x", text=(
+            u"- [Glaciär photo](#doc-%d)\n- [Glossary](#doc-%d)\n"
+            u"- [Draft](#doc-%d)\n" % (self.picture["id"], self.text["id"],
+                                       gone["id"])))
+
+    def open_zip(self, response):
+        import io
+        import zipfile
+        self.assertEqual(response["Content-Type"], "application/zip")
+        return zipfile.ZipFile(io.BytesIO(b"".join(response.streaming_content)))
+
+    def test_session_zip_links_work_inside_the_folder(self):
+        archive = self.open_zip(self.client.get(
+            self.url("space_session_zip", self.session["id"])))
+        names = archive.namelist()
+        root = names[0].split("/")[0]
+        self.assertEqual(root, "assembly-lesung")
+        md = archive.read(root + "/session.md").decode("utf-8")
+        photo = "files/%d-Glaciar photo.png" % self.picture["id"]
+        self.assertIn("(files/%d-Glaciar%%20photo.png)" % self.picture["id"],
+                      md)
+        self.assertIn(root + "/" + photo, names)
+        self.assertEqual(archive.read(root + "/" + photo), PNG)
+        self.assertIn("(texts/%d-glossary.md)" % self.text["id"], md)
+        self.assertIn(u"what we mean", archive.read(
+            root + "/texts/%d-glossary.md" % self.text["id"]).decode("utf-8"))
+        # removed: no file, and the line keeps only its title
+        self.assertNotIn("secret draft", b"".join(
+            archive.read(name) for name in names))
+        self.assertIn(u"- Draft", md)
+        links = archive.read(root + "/links.md").decode("utf-8")
+        self.assertIn("https://ipcc.ch/a", links)
+
+    def test_markdown_alone_has_no_klap_addresses(self):
+        md = self.client.get(self.url("space_session_export",
+                                      self.session["id"])).content
+        self.assertNotIn(self.token, md)
+        self.assertIn("https://ipcc.ch/a", md)  # shared again in this session
+        self.assertIn(u"Glaciär photo".encode("utf-8"), md)
+
+    def test_space_zip_and_removed_only_for_managers(self):
+        archive = self.open_zip(self.client.get(self.url("space_zip")))
+        self.assertTrue(any(name.endswith("/removed/removed.md")
+                            for name in archive.namelist()))
+        self.as_someone_else()
+        archive = self.open_zip(self.client.get(self.url("space_zip")))
+        self.assertFalse(any("/removed/" in name
+                             for name in archive.namelist()))
+        self.assertTrue(any(name.endswith("-lesung.md")
+                            for name in archive.namelist()))
+
+    def test_purged_file_is_skipped(self):
+        item = Item.objects.get(pk=self.picture["id"])
+        item.file.delete(save=False)
+        item.file = None
+        item.save()
+        archive = self.open_zip(self.client.get(
+            self.url("space_session_zip", self.session["id"])))
+        self.assertFalse(any("/files/" in name for name in archive.namelist()))

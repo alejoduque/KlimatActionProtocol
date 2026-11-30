@@ -31,6 +31,7 @@
         <button type="button" id="rotate-link" class="link space-more" hidden title="{% trans "Make a new address. The old one stops working." %}">{% trans "new link" %}</button>
         <a class="space-more" href="{% url "space_log" space.token %}" title="{% trans "Everything that happened in this space." %}">{% trans "history" %}</a>
         <span class="doc-meta space-more">{% trans "files" %}: <span id="space-usage"></span></span>
+        <a class="space-more" href="{% url "space_zip" space.token %}" title="{% trans "All sessions, notes, files, texts and links of this space, in one .zip." %}">{% trans "download all (.zip)" %}</a>
         {% if space.contention %}<a class="space-more" href="{{ space.contention.get_absolute_url }}">{% trans "the claim" %}</a>{% endif %}
     </div>
 
@@ -43,6 +44,7 @@
         </span>
         <button type="button" id="session-end" class="link" hidden>{% trans "end the session" %}</button>
         <a id="session-export" href="#" hidden title="{% trans "The chat, the notes and the list of files of this session, as one file." %}">{% trans "export .md" %}</a>
+        <a id="session-zip" href="#" hidden title="{% trans "The notes with every file, text and link of this session, in one .zip. The links in the notes open the files in the same folder." %}">{% trans "download .zip" %}</a>
         <a id="session-log" href="#" hidden>{% trans "its history" %}</a>
     </div>
 

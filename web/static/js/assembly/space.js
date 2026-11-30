@@ -113,6 +113,20 @@
                 },
                 onGoto: function () {}
             });
+            // a click in a "[title](#doc-ID)" line of the notes opens it
+            $("pad-text").addEventListener("click", function () {
+                var text = this.value, at = this.selectionStart,
+                    found, pattern = /\[[^\]\n]*\]\(#doc-(\d+)\)/g;
+                if (this.selectionEnd !== at) {
+                    return;
+                }
+                while ((found = pattern.exec(text))) {
+                    if (found.index <= at && at <= found.index + found[0].length) {
+                        _this.openItem(Number(found[1]));
+                        return;
+                    }
+                }
+            });
             this.pad = new assembly.Pad({
                 room: room,
                 textarea: $("pad-text"),
@@ -637,9 +651,11 @@
             $("session-end").hidden = !current;
             var selected = !!this.sessionId;
             $("session-export").hidden = !selected;
+            $("session-zip").hidden = !selected;
             $("session-log").hidden = !selected;
             if (selected) {
                 $("session-export").href = this.urlFor("sessionExport", this.sessionId);
+                $("session-zip").href = this.urlFor("sessionZip", this.sessionId);
                 $("session-log").href = this.urls.log + "?session=" + this.sessionId;
             }
             $("notes-toggle").disabled = !current;
@@ -688,6 +704,22 @@
 
             card.appendChild(this.categoryLine(item));
             return card;
+        },
+
+        // Each document that this person adds to the open session gets a
+        // line in its notes. Only the browser that added it writes the
+        // line, so it is there once; the others get it with the notes.
+        linkInNotes: function (items) {
+            var current = this.state.current, _this = this;
+            if (!current || !items || this.sessionId !== current) {
+                return;
+            }
+            items.forEach(function (item) {
+                if (item && (item.session === current || item.session === undefined ||
+                             item.kind === "url")) {
+                    _this.pad.appendLine(current, _this.docLink(item));
+                }
+            });
         },
 
         // the line of a document in the notes: Markdown, and the export
@@ -1027,6 +1059,7 @@
                     _this.announce(data.message.items.length ? "library" : "chat");
                     if (data.message.items.length) {
                         _this.loadLibrary();
+                        _this.linkInNotes(data.message.items);
                     }
                 })
                 .catch(function (error) {
@@ -1138,6 +1171,7 @@
                     if (data.message) {
                         _this.renderChat([data.message], false);
                     }
+                    _this.linkInNotes([data.item]);
                     _this.announce("library");
                     _this.loadLibrary();
                     _this.refreshState();
@@ -1182,7 +1216,8 @@
                     isLink = /^https?:\/\//i.test(value),
                     data = isLink ? {url: value, title: title} : {body: value, title: title};
                 data.session = _this.state.current;
-                _this.post(_this.urls.itemNew, data).then(function () {
+                _this.post(_this.urls.itemNew, data).then(function (result) {
+                    _this.linkInNotes([result.item]);
                     $("library-add-text").value = "";
                     $("library-add-title").value = "";
                     _this.announce("library");

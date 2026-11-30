@@ -198,6 +198,9 @@
                     _this.render();
                     _this.textarea.disabled = false;
                     _this.status(gettext("saved"));
+                    (_this.waiting || []).splice(0).forEach(function (line) {
+                        _this.appendLine(session, line);
+                    });
                     _this.others().forEach(_this.compareWith, _this);
                 })
                 .catch(function () {
@@ -263,6 +266,37 @@
             this.render();
             textarea.setSelectionRange(start, end);
             textarea.scrollTop = scroll;
+        },
+
+        // A line at the end of the notes of a session, written into the
+        // shared text (not the textarea), so the caret of the person who
+        // writes does not move. A line already in the notes is not added
+        // again. While the notes still load, the line waits for them.
+        appendLine: function (session, line) {
+            if (this.session !== session || !this.text) {
+                return false;
+            }
+            if (this.loading) {
+                (this.waiting = this.waiting || []).push(line);
+                return true;
+            }
+            var _this = this, current = this.text.toString(),
+                key = (/\(#[\w-]+\)/.exec(line) || [line.trim()])[0];
+            if (current.indexOf(key) !== -1) {
+                return true;
+            }
+            var textarea = this.textarea,
+                start = textarea.selectionStart, end = textarea.selectionEnd,
+                focused = document.activeElement === textarea,
+                prefix = current && current.slice(-1) !== "\n" ? "\n" : "";
+            this.doc.transact(function () {
+                _this.text.insert(_this.text.length, prefix + line);
+            }, LOCAL);
+            this.render();
+            if (focused) {
+                textarea.setSelectionRange(start, end);
+            }
+            return true;
         },
 
         insertAtCaret: function (value) {

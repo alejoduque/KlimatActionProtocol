@@ -28,7 +28,8 @@ from django.views.generic import View
 from main.ice import ice_servers
 from premises.models import (Contention, PREMISE_CLASSES, PREMISE_HELP,
                              PREMISE_TYPES)
-from spaces import anarlog, categorize, filetypes
+from spaces import anarlog, categorize, export, filetypes
+from spaces.export import Export
 from spaces.models import (Category, ChatMessage, Item, LogEntry,
                            PadRevision, RELATIONS, Session, Space, TEXT_KINDS,
                            ITEM_KINDS, MAX_NAME_LENGTH, SOURCE_ANARLOG,
@@ -247,6 +248,7 @@ class SpaceDetailView(SpaceView):
                 "sessionNew": url("space_session_new"),
                 "sessionEnd": per_session("space_session_end"),
                 "sessionExport": per_session("space_session_export"),
+                "sessionZip": per_session("space_session_zip"),
                 "pad": per_session("space_pad"),
                 "padRevisions": per_session("space_pad_revisions"),
                 "takingNotes": per_session("space_taking_notes"),
@@ -368,46 +370,42 @@ class SessionExportView(SpaceView):
 
     def get(self, request, pk):
         session = self.get_session(pk)
-        lines = [u"# %s" % session.title, u"",
-                 u"- %s: %s" % (_("space"), self.space.name),
-                 u"- %s: %s" % (_("started"), session.started_at.isoformat())]
-        if session.ended_at:
-            lines.append(u"- %s: %s" % (_("ended"),
-                                        session.ended_at.isoformat()))
-
-        items = list(session.items.filter(removed_at__isnull=True)
-                     .order_by("created_at", "id")
-                     .prefetch_related("categories"))
-        for item in items:
-            if item.kind == SUMMARY:
-                lines += [u"", u"## %s" % item.title, u"", item.body]
-
-        pad = session.pad_revisions.first()
-        if pad and pad.text.strip():
-            lines += [u"", u"## %s" % _("Notes"), u"", pad.text]
-
-        others = [item for item in items if item.kind != SUMMARY]
-        if others:
-            lines += [u"", u"## %s" % _("Documents"), u""]
-            for item in others:
-                where = u" <%s>" % item.url if item.url else (
-                    u" (%s)" % item.filename if item.filename else u"")
-                tags = u", ".join(item.category_names())
-                lines.append(u"- %s%s%s" % (
-                    item.title, where, u" [%s]" % tags if tags else u""))
-
-        messages = session.messages.order_by("id")
-        if messages:
-            lines += [u"", u"## %s" % _("Chat"), u""]
-            lines += [u"- %s %s: %s" % (m.created_at.strftime("%H:%M"),
-                                        m.author_name, m.text)
-                      for m in messages if m.text]
-
-        response = HttpResponse(u"\n".join(lines) + u"\n",
+        response = HttpResponse(Export().session_markdown(session),
                                 content_type="text/markdown; charset=utf-8")
         response["Content-Disposition"] = (
             'attachment; filename="session-%d.md"' % session.pk)
         return response
+
+
+def zip_response(archive, filename):
+    stream, size = archive.close()
+    response = StreamingHttpResponse(FileWrapper(stream, 64 * 1024),
+                                     content_type="application/zip")
+    response["Content-Length"] = str(size)
+    response["Content-Disposition"] = 'attachment; filename="%s"' % filename
+    return response
+
+
+class SessionArchiveView(SpaceView):
+    """A session as a .zip: its Markdown, with links that open the files,
+    the texts and the list of all links, in the same folder."""
+
+    def get(self, request, pk):
+        session = self.get_session(pk)
+        archive = export.session_archive(session)
+        self.log("session_downloaded", session.title, session=session)
+        return zip_response(archive, "%s.zip" % archive.root)
+
+
+class SpaceArchiveView(SpaceView):
+    """Everything of a space as a .zip. Who manages the space also gets
+    what was removed, in a folder of its own."""
+
+    def get(self, request):
+        archive = export.space_archive(
+            self.space, removed=self.space.can_manage(request.user))
+        self.log("space_downloaded")
+        return zip_response(archive, "%s.zip" % archive.root)
 
 
 class TakingNotesView(SpaceView):
