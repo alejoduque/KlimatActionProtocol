@@ -701,3 +701,25 @@ class AddressTest(SpaceTestCase):
         self.assertIn("/spaces/%s/items/{id}" % self.space.token, content)
         self.assertIn("/spaces/%s/sessions/{id}/end" % self.space.token,
                       content)
+
+
+class RelationTest(SpaceTestCase):
+    def test_a_document_takes_a_reason_type(self):
+        item = Item.objects.create(space=self.space, kind="text", title="T",
+                                   body="x")
+        url = self.url("space_item", item.pk)
+        self.assertEqual(self.post(url, {"relation": "because"}).status_code,
+                         200)
+        self.assertEqual(Item.objects.get(pk=item.pk).relation, "because")
+        self.assertEqual(self.result(self.client.get(
+            self.url("space_items")))["items"][0]["relation"], "because")
+        self.assertTrue(LogEntry.objects.filter(action="item_related").exists())
+        # back to a plain source
+        self.post(url, {"relation": ""})
+        self.assertEqual(Item.objects.get(pk=item.pk).relation, "")
+        self.assertEqual(self.post(url, {"relation": "nonsense"}).status_code,
+                         400)
+
+    def test_page_knows_the_reason_types(self):
+        content = self.client.get(self.space.get_absolute_url()).content
+        self.assertIn('"class": "however"', content)

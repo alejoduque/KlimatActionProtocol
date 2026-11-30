@@ -16,7 +16,7 @@ from django.utils.translation import ugettext_lazy as _
 from markdown2 import markdown
 from unidecode import unidecode
 
-from premises.models import Contention
+from premises.models import Contention, PREMISE_CLASSES
 from spaces.filetypes import INLINE_TYPES
 
 MAX_NAME_LENGTH = 30
@@ -32,6 +32,10 @@ ITEM_KINDS = (
     (TEXT, _("text")),
     (SUMMARY, _("meeting summary")),
 )
+# what a document does for the notes: the reason types of the claim map
+# (because, but, however...); empty is a plain source
+RELATIONS = frozenset(PREMISE_CLASSES.values())
+
 FILE_KINDS = (FILE, SCREENSHOT, PDF)
 TEXT_KINDS = (TEXT, SUMMARY)
 
@@ -179,6 +183,7 @@ class Item(models.Model):
     suggested = models.TextField(blank=True, default="[]")
     # the same meeting from anarlog updates its item and does not add another
     external_id = models.CharField(max_length=120, null=True, blank=True)
+    relation = models.CharField(max_length=16, blank=True, default="")
     created_at = models.DateTimeField(default=now)
     removed_at = models.DateTimeField(null=True, blank=True)
 
@@ -221,6 +226,7 @@ class Item(models.Model):
             "categories": self.category_names(),
             "suggested": json.loads(self.suggested or "[]"),
             "excerpt": self.body[:200],
+            "relation": self.relation,
             "created_at": self.created_at.isoformat(),
         }
         if full:

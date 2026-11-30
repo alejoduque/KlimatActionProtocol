@@ -26,10 +26,11 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.generic import View
 
 from main.ice import ice_servers
-from premises.models import Contention
+from premises.models import (Contention, PREMISE_CLASSES, PREMISE_HELP,
+                             PREMISE_TYPES)
 from spaces import anarlog, categorize, filetypes
 from spaces.models import (Category, ChatMessage, Item, LogEntry,
-                           PadRevision, Session, Space, TEXT_KINDS,
+                           PadRevision, RELATIONS, Session, Space, TEXT_KINDS,
                            ITEM_KINDS, MAX_NAME_LENGTH, SOURCE_ANARLOG,
                            SOURCE_CHAT, SOURCE_UPLOAD, SUMMARY, TEXT, URL,
                            name_of, render_markdown)
@@ -222,6 +223,11 @@ class SpaceDetailView(SpaceView):
             "maxFileBytes": settings.SPACE_MAX_FILE_BYTES,
             "kinds": [{"kind": kind, "label": unicode(label)}
                       for kind, label in ITEM_KINDS],
+            # the reason types of the claim map, for documents and notes
+            "relations": [{"class": PREMISE_CLASSES[kind],
+                           "label": unicode(label),
+                           "help": unicode(PREMISE_HELP[kind])}
+                          for kind, label in PREMISE_TYPES],
             "canManage": space.can_manage(request.user),
             "hookUrl": request.build_absolute_uri(
                 reverse("space_anarlog_hook", args=[space.hook_key])),
@@ -564,6 +570,16 @@ class ItemDetailView(SpaceView):
         if "categories" in data and \
                 not self.set_categories(item, data["categories"]):
             return error(_("The categories are not valid."))
+        relation = data.get("relation")
+        if relation is not None:
+            if relation not in RELATIONS and relation != "":
+                return error(_("This is not a reason type."))
+            if relation != item.relation:
+                item.relation = relation
+                item.save(update_fields=["relation"])
+                self.log("item_related", u"%s :: %s" % (
+                    item.title, relation or u"-"), session=item.session,
+                    item=item, name=name)
 
         if before != (item.title, item.body, sorted(item.category_names())):
             item.save(update_fields=["title", "body"])

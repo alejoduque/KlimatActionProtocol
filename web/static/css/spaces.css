@@ -202,19 +202,122 @@
 
 /* --------------------------------------------------------------- panes */
 
-.pane-tabs {
+/* the notes and the documents above, the chat as a band below; both
+   change size with their handles (split.js) and fold away */
+.space-panes {
+    display: flex;
+    flex-direction: column;
+    /* --panes-top: where the panes start on the page (space.js) */
+    height: calc(100vh - var(--panes-top, 170px) - 18px);
+    min-height: 420px;
+}
+
+.work-pane {
+    flex: 1 1 auto;
+    min-height: 120px;
+    display: flex;
+    gap: 0;
+}
+
+.work-pane > .centre-pane {
+    flex: 1 1 auto;
+    min-width: 240px;
+}
+
+.work-pane > .library-pane {
+    flex: 0 0 var(--docs-width, 42%);
+    min-width: 220px;
+    max-width: calc(100% - 260px);
+}
+
+.work-pane.docs-folded > .library-pane,
+.work-pane.docs-folded > .split-col,
+.work-pane.notes-folded > .centre-pane,
+.work-pane.notes-folded > .split-col {
     display: none;
 }
 
-/* chat first, then the notes, then the library */
-.space-panes {
-    display: grid;
-    grid-template-columns: minmax(260px, 1.2fr) minmax(280px, 1.5fr) minmax(220px, 1fr);
-    gap: 14px;
-    /* --panes-top: where the panes start on the page (space.js) */
-    height: calc(100vh - var(--panes-top, 170px) - 18px);
-    min-height: 360px;
+.work-pane.notes-folded > .library-pane {
+    flex: 1 1 auto;
+    max-width: none;
 }
+
+/* ---- handles */
+
+.split-handle {
+    flex: none;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+}
+
+.split-handle:focus-visible {
+    outline: 2px dashed var(--ink);
+    outline-offset: -2px;
+}
+
+.split-col {
+    width: 14px;
+    cursor: col-resize;
+    position: relative;
+}
+
+/* a thin rule that thickens under the hand */
+.split-col::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 6px;
+    border-left: 2px dotted var(--meta);
+}
+
+.split-col:hover::after,
+.split-col.is-dragging::after {
+    border-left: 2px solid var(--ink);
+}
+
+.split-row {
+    display: flex;
+    align-items: baseline;
+    gap: 4px 10px;
+    margin-top: 8px;
+    padding: 4px 8px;
+    border-top: 4px double var(--ink);
+    cursor: row-resize;
+    font-size: 14px;
+    white-space: nowrap;
+    overflow: hidden;
+}
+
+.split-row:hover,
+.split-row.is-dragging {
+    background: var(--soft);
+}
+
+.split-grip::before {
+    content: "═══";
+    letter-spacing: -1px;
+}
+
+.chat-unread {
+    font-weight: bold;
+}
+
+.chat-last {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--meta);
+}
+
+.split-row button {
+    margin-left: auto;
+    cursor: pointer;
+}
+
+/* ---- parts */
 
 .pane {
     min-width: 0;
@@ -226,6 +329,22 @@
 .pane h3 {
     margin: 0 0 6px;
     font-size: 15px;
+}
+
+.pane-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 4px 10px;
+    flex-wrap: wrap;
+}
+
+.pane-folds {
+    font-size: 13px;
+}
+
+.pane-folds button[aria-pressed="true"] {
+    font-weight: bold;
 }
 
 /* one line that says what the part is for */
@@ -247,6 +366,15 @@
 .is-dropping {
     outline: 3px dashed var(--ink);
     outline-offset: 2px;
+}
+
+.doc-tools {
+    font-size: 13px;
+    margin-bottom: 4px;
+}
+
+.doc-tools summary {
+    cursor: pointer;
 }
 
 .filters {
@@ -288,6 +416,96 @@
 #library-items {
     flex: 1;
     overflow-y: auto;
+    overflow-x: hidden;
+}
+
+/* ---- documents as nodes of the notes, like reasons of a claim: a trunk
+   from the notes, and a line for each document in the line of its reason
+   type (because solid, but double, however dashed...; live.css) */
+
+.doc-tree {
+    border-left: 2px solid var(--ink);
+    padding: 2px 0 6px 0;
+}
+
+.doc-node {
+    position: relative;
+    margin: 10px 0 10px 18px;
+    padding: 0 0 0 10px;
+    border-left: var(--line, 1px solid var(--ink));
+}
+
+.doc-node::before {
+    content: "";
+    position: absolute;
+    left: -20px;
+    top: 0.75em;
+    width: 18px;
+    border-top: var(--line, 1px solid var(--ink));
+}
+
+.doc-node.t-source {
+    --line: 1px solid var(--ink);
+}
+
+.space button.doc-rel {
+    display: block;
+    font-size: 15px;
+    font-weight: bold;
+    text-decoration: none;
+    text-align: left;
+}
+
+.space button.doc-rel::after {
+    content: " ::";
+    font-weight: normal;
+}
+
+.doc-node .doc-card {
+    border-left: 0;
+    padding-left: 0;
+    margin: 2px 0;
+}
+
+.doc-node.is-open {
+    background: var(--paper);
+}
+
+.doc-node.is-open > .doc-card {
+    font-weight: bold;
+}
+
+.doc-body {
+    margin: 6px 0 4px;
+    padding: 6px 0 0;
+    border-top: 1px dotted var(--meta);
+}
+
+.doc-relations {
+    margin: 0 0 6px;
+}
+
+/* the instruments of the claim map (live.css), here too */
+.claim-ui button.instrument {
+    border: var(--line);
+    background: var(--field, var(--paper));
+    color: var(--ink);
+    border-radius: 0;
+    padding: 1px 7px;
+    font-size: 12.5px;
+    font-weight: normal;
+    text-transform: none;
+    line-height: 1.4;
+}
+
+.claim-ui button.instrument.t-source {
+    --line: 1px solid var(--ink);
+}
+
+.claim-ui button.instrument:hover,
+.claim-ui button.instrument[aria-pressed="true"] {
+    background: var(--ink);
+    color: var(--paper);
 }
 
 /* --------------------------------------------------------------- cards */
@@ -362,27 +580,11 @@
 
 /* -------------------------------------------------------------- centre */
 
-.centre-tabs {
-    display: flex;
-    gap: 14px;
-    margin-bottom: 6px;
-}
-
-.space .centre-tabs button[aria-pressed="true"] {
-    font-weight: bold;
-    text-decoration: none;
-}
-
 .notes-view {
     flex: 1;
     display: flex;
     flex-direction: column;
     min-height: 0;
-}
-
-.centre-pane[data-view="document"] .notes-view,
-.centre-pane[data-view="notes"] .document-view {
-    display: none;
 }
 
 .pad-tools {
@@ -396,9 +598,10 @@
 .space #pad-text {
     flex: 1;
     resize: none;
-    padding: 8px;
-    font-size: 15px;
-    line-height: 1.5;
+    padding: 8px 10px;
+    font-size: 16px;
+    line-height: 1.55;
+    border: 2px solid var(--ink);
 }
 
 .space #pad-text:disabled {
@@ -443,12 +646,6 @@
     margin: 6px 0 0;
 }
 
-.document-view {
-    flex: 1;
-    overflow-y: auto;
-    min-height: 0;
-}
-
 .document-head h3 {
     margin: 0;
     font-size: 18px;
@@ -477,7 +674,7 @@
 
 .document-frame {
     width: 100%;
-    height: 68vh;
+    height: 60vh;
     border: 1px solid var(--ink);
 }
 
@@ -515,10 +712,37 @@
 
 /* ---------------------------------------------------------------- chat */
 
-/* the chat has a frame, so nobody takes another box for it */
+/* the chat: a band across the page, with a frame, so nobody takes another
+   box for it. The messages on the left, the line to write on the right. */
 .chat-pane {
+    flex: 0 0 var(--chat-height, 240px);
+    flex-direction: row;
+    gap: 12px;
     border: 2px solid var(--ink);
-    padding: 6px 8px 8px;
+    border-top: 0;
+    padding: 4px 8px 8px;
+}
+
+.space-panes.chat-folded > .chat-pane {
+    display: none;
+}
+
+.chat-main {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.chat-side {
+    flex: 0 0 min(36%, 420px);
+    min-width: 240px;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
 }
 
 .chat-message.is-sending {
@@ -782,41 +1006,57 @@
         display: none;
     }
 
-    .pane-tabs {
-        display: flex;
-        margin-bottom: 6px;
-    }
-
-    .pane-tabs button {
-        flex: 1;
-        padding: 6px 2px;
-        background: var(--paper);
-        color: var(--ink);
-        border: 1px solid var(--ink);
-    }
-
-    .pane-tabs button[aria-pressed="true"] {
-        background: var(--ink);
-        color: var(--paper);
-    }
-
+    /* the same rows, in the height between the top and the people bar;
+       the notes and the documents one under the other */
     .space-panes {
-        display: block;
-        height: auto;
-        min-height: 0;
+        height: calc(100vh - var(--strip-height, 56px) - var(--panes-top, 170px) - 8px);
+        height: calc(100dvh - var(--strip-height, 56px) - var(--panes-top, 170px) - 8px);
+        min-height: 320px;
     }
 
-    .pane {
+    .work-pane {
+        flex-direction: column;
+        overflow-y: auto;
+    }
+
+    .work-pane > .centre-pane {
+        flex: 0 0 auto;
+        min-width: 0;
+        min-height: 55%;
+    }
+
+    .work-pane > .library-pane,
+    .work-pane.notes-folded > .library-pane {
+        flex: 0 0 auto;
+        min-width: 0;
+        max-width: none;
+        margin-top: 14px;
+    }
+
+    .split-col {
         display: none;
-        height: calc(100vh - var(--strip-height, 56px) - var(--panes-top, 170px) - 12px);
-        height: calc(100dvh - var(--strip-height, 56px) - var(--panes-top, 170px) - 12px);
-        min-height: 200px;
     }
 
-    .space-panes[data-pane="library"] .library-pane,
-    .space-panes[data-pane="centre"] .centre-pane,
-    .space-panes[data-pane="chat"] .chat-pane {
-        display: flex;
+    #library-items {
+        overflow: visible;
+    }
+
+    .chat-pane {
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    .chat-side {
+        flex: none;
+        min-width: 0;
+    }
+
+    .chat-main {
+        flex: 1 1 auto;
+    }
+
+    .split-row {
+        padding: 6px 8px;
     }
 
     .chat-keys {

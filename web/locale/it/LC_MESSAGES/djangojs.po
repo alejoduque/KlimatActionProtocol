@@ -633,3 +633,24 @@ msgstr "consenti fotocamera e microfono"
 
 msgid "copy the link"
 msgstr "copia il link"
+
+msgid "Nothing here yet. Drop files here or in the chat. Each document gets a line in the notes."
+msgstr "Ancora niente. Trascina qui i file o nella chat. Ogni documento riceve una riga nelle note."
+
+msgid "source"
+msgstr "fonte"
+
+msgid "What does this document do for the notes? Open it to choose."
+msgstr "Che cosa fa questo documento per le note? Aprilo per scegliere."
+
+msgid "what this document does for the notes"
+msgstr "che cosa fa questo documento per le note"
+
+msgid "only a source, no reason"
+msgstr "solo una fonte, nessuna ragione"
+
+#, python-format
+msgid ":: %(count)s new"
+msgid_plural ":: %(count)s new"
+msgstr[0] ":: %(count)s nuovo"
+msgstr[1] ":: %(count)s nuovi"

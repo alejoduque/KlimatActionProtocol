@@ -779,7 +779,7 @@
             if (live) {
                 testAudio && testAudio.stop();
                 this.testMeter = new assembly.Meter(new MediaStream([live]), this.testVu,
-                                                    {label: gettext("microphone") + " "});
+                                                    {label: ""});
                 return;
             }
             var ready = testAudio ? Promise.resolve(testAudio)
@@ -798,7 +798,7 @@
                 }
                 _this.testTrack = track;
                 _this.testMeter = new assembly.Meter(new MediaStream([track]), _this.testVu,
-                                                     {label: gettext("microphone") + " "});
+                                                     {label: ""});
             });
         },
 

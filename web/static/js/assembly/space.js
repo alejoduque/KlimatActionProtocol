@@ -126,6 +126,7 @@
             });
 
             this.bindRoom();
+            this.bindLayout();
             this.bindPage();
             this.bindName();
             this.bindChat();
@@ -358,16 +359,6 @@
                 });
             }
 
-            Array.prototype.forEach.call(document.querySelectorAll("[data-pane-tab]"), function (tab) {
-                tab.addEventListener("click", function () {
-                    _this.showPane(tab.getAttribute("data-pane-tab"));
-                });
-            });
-            Array.prototype.forEach.call(document.querySelectorAll("[data-centre-tab]"), function (tab) {
-                tab.addEventListener("click", function () {
-                    _this.showCentre(tab.getAttribute("data-centre-tab"));
-                });
-            });
         },
 
         // the name of the space, in place; the address follows it
@@ -417,19 +408,129 @@
             }
         },
 
-        // on a phone only one pane shows at a time
-        showPane: function (name) {
-            $("space-panes").setAttribute("data-pane", name);
-            Array.prototype.forEach.call(document.querySelectorAll("[data-pane-tab]"), function (tab) {
-                tab.setAttribute("aria-pressed", tab.getAttribute("data-pane-tab") === name);
+        // ------------------------------------------------------------ layout
+
+        // The notes and the documents side by side (one above the other on
+        // a phone), and the chat as a band under them. The band and the
+        // documents change size with their handles, and fold away.
+        bindLayout: function () {
+            var _this = this, panes = $("space-panes"), work = $("space-work"),
+                narrow = window.matchMedia ? window.matchMedia("(max-width: 860px)") : {matches: false};
+
+            this.chatSplit = new assembly.Split($("chat-handle"), {
+                name: "chat",
+                axis: "y",
+                grow: -1,
+                min: 90,
+                max: function () {
+                    return Math.max(120, panes.clientHeight - 140);
+                },
+                initial: function () {
+                    return Math.round(panes.clientHeight * (narrow.matches ? 0.5 : 0.34));
+                },
+                // on a phone the notes come first; a new guest needs the chat
+                folded: narrow.matches && this.named,
+                apply: function (size, folded) {
+                    panes.style.setProperty("--chat-height", size + "px");
+                    panes.classList.toggle("chat-folded", folded);
+                    var fold = $("chat-fold");
+                    fold.textContent = fold.getAttribute(folded ? "data-show" : "data-hide");
+                    fold.setAttribute("aria-expanded", !folded);
+                    if (!folded) {
+                        _this.unread = 0;
+                        var list = $("chat-messages");
+                        list.scrollTop = list.scrollHeight;
+                    }
+                    _this.renderChatHandle(folded);
+                }
+            });
+            $("chat-fold").addEventListener("click", function () {
+                _this.chatSplit.toggle();
+            });
+
+            this.workSplit = new assembly.Split($("work-split"), {
+                name: "documents",
+                axis: "x",
+                grow: -1,
+                min: 220,
+                max: function () {
+                    return Math.max(240, work.clientWidth - 260);
+                },
+                initial: function () {
+                    return Math.round(work.clientWidth * 0.42);
+                },
+                apply: function (size, folded) {
+                    work.style.setProperty("--docs-width", size + "px");
+                    if (folded && work.classList.contains("notes-folded")) {
+                        _this.setNotesFolded(false);
+                    }
+                    work.classList.toggle("docs-folded", folded);
+                    _this.renderFolds();
+                }
+            });
+            this.setNotesFolded(storage("klap.space.notes-folded") === "1", true);
+            document.querySelector('[data-fold="docs"]').addEventListener("click", function () {
+                _this.workSplit.toggle();
+            });
+            document.querySelector('[data-fold="notes"]').addEventListener("click", function () {
+                _this.setNotesFolded(!work.classList.contains("notes-folded"));
+            });
+
+            window.addEventListener("resize", function () {
+                _this.chatSplit.refit();
+                _this.workSplit.refit();
             });
         },
 
-        showCentre: function (name) {
-            $("space-centre").setAttribute("data-view", name);
-            Array.prototype.forEach.call(document.querySelectorAll("[data-centre-tab]"), function (tab) {
-                tab.setAttribute("aria-pressed", tab.getAttribute("data-centre-tab") === name);
+        setNotesFolded: function (folded, quiet) {
+            var work = $("space-work");
+            if (folded && this.workSplit.folded) {
+                this.workSplit.setFolded(false);  // never both
+            }
+            work.classList.toggle("notes-folded", folded);
+            if (!quiet) {
+                storage("klap.space.notes-folded", folded ? "1" : null);
+            }
+            this.renderFolds();
+        },
+
+        renderFolds: function () {
+            var work = $("space-work");
+            [["docs", work.classList.contains("docs-folded")],
+             ["notes", work.classList.contains("notes-folded")]].forEach(function (pair) {
+                var fold = document.querySelector('[data-fold="' + pair[0] + '"]');
+                if (fold) {
+                    fold.textContent = fold.getAttribute(pair[1] ? "data-show" : "data-hide");
+                    fold.setAttribute("aria-pressed", pair[1]);
+                }
             });
+        },
+
+        // the chat for something to write or read
+        showPane: function (name) {
+            if (name === "chat") {
+                if (this.chatSplit.folded) {
+                    this.chatSplit.setFolded(false);
+                }
+            } else if (this.workSplit.folded) {
+                this.workSplit.setFolded(false);
+            }
+        },
+
+        // the line on the folded chat: how many new messages, and the last
+        renderChatHandle: function (folded) {
+            if (folded === undefined) {
+                folded = !!(this.chatSplit && this.chatSplit.folded);
+            }
+            var unread = folded ? this.unread || 0 : 0;
+            $("chat-unread").textContent = unread
+                ? interpolate(ngettext(":: %(count)s new", ":: %(count)s new", unread), {count: unread}, true)
+                : "";
+            var last = this.lastSeenMessage;
+            $("chat-last").textContent = last && folded
+                ? ":: " + (last.author || gettext("someone")) + ": " +
+                  (last.text || (last.items && last.items.length ? "[" + last.items[0].title + "]" : "")).slice(0, 120)
+                : "";
         },
 
         refreshState: function () {
@@ -468,6 +569,8 @@
             }
             this.sessionId = id;
             $("session-select").value = id || "";
+            var session = id && this.findSession(id);
+            $("note-session").textContent = session ? session.title : "";
             $("pad-history").hidden = true;
             if (id) {
                 this.pad.open(id);
@@ -585,6 +688,13 @@
 
             card.appendChild(this.categoryLine(item));
             return card;
+        },
+
+        // the line of a document in the notes: Markdown, and the export
+        // turns "#doc-ID" into the file or the address
+        docLink: function (item) {
+            var title = String(item.title || "").replace(/[\[\]]/g, "");
+            return "- [" + title + "](#doc-" + item.id + ")\n";
         },
 
         kindLabel: function (kind) {
@@ -835,10 +945,18 @@
                 if (!list.querySelector('[data-message="' + message.id + '"]')) {
                     // a message on its way stays the last one
                     list.insertBefore(this.messageElement(message), sending);
+                    if (!whole && message.id > this.lastMessage &&
+                            message.author !== this.name) {
+                        this.unread = (this.unread || 0) + 1;
+                    }
                 }
                 this.lastMessage = Math.max(this.lastMessage, message.id);
+                if (!this.chatFiltered() && (!this.lastSeenMessage || message.id >= this.lastSeenMessage.id)) {
+                    this.lastSeenMessage = message;
+                }
                 this.rememberPerson(message.author);
             }, this);
+            this.renderChatHandle();
             if (!list.firstChild) {
                 list.appendChild(el("p", "space-empty", this.chatFiltered()
                     ? gettext("No message matches.")
@@ -1093,32 +1211,148 @@
                 }).catch(function () {});
         },
 
+        // Each document is a node, like a reason on the claim map: its line
+        // says what it does for the notes (because, but, however...). The
+        // list is updated in place, so an open document stays open and a
+        // PDF does not load again when someone else adds something.
         renderLibrary: function (items) {
-            var list = $("library-items");
-            list.textContent = "";
-            if (!items.length) {
-                list.appendChild(el("p", "space-empty",
-                    gettext("Nothing here yet. Drop files here or in the chat.")));
+            var list = $("library-items"), nodes = {};
+            Array.prototype.forEach.call(list.querySelectorAll(":scope > .doc-node"), function (node) {
+                nodes[node.getAttribute("data-item")] = node;
+            });
+            var empty = list.querySelector(":scope > .space-empty");
+            if (empty) {
+                empty.remove();
             }
-            items.forEach(function (item) {
-                list.appendChild(this.card(item));
+            items.forEach(function (item, index) {
+                var key = JSON.stringify(item), node = nodes[item.id];
+                delete nodes[item.id];
+                if (!node || node.getAttribute("data-key") !== key) {
+                    var fresh = this.docNode(item);
+                    if (node) {
+                        var body = node.querySelector(":scope > .doc-body");
+                        if (body) {
+                            fresh.appendChild(body);
+                            fresh.classList.add("is-open");
+                        }
+                        node.replaceWith(fresh);
+                    }
+                    node = fresh;
+                }
+                if (list.children[index] !== node) {
+                    list.insertBefore(node, list.children[index] || null);
+                }
             }, this);
+            Object.keys(nodes).forEach(function (id) {
+                // an open document that the filter hides stays in view
+                if (Number(id) === this.openedItem) {
+                    list.appendChild(nodes[id]);
+                } else {
+                    nodes[id].remove();
+                }
+            }, this);
+            if (!items.length && !list.children.length) {
+                list.appendChild(el("p", "space-empty",
+                    gettext("Nothing here yet. Drop files here or in the chat. Each document gets a line in the notes.")));
+            }
+        },
+
+        relationOf: function (name) {
+            return this.config.relations.filter(function (relation) {
+                return relation["class"] === name;
+            })[0];
+        },
+
+        docNode: function (item) {
+            var _this = this, relation = this.relationOf(item.relation),
+                node = el("div", "doc-node t-" + (relation ? relation["class"] : "source"));
+            node.setAttribute("data-item", item.id);
+            node.setAttribute("data-key", JSON.stringify(item));
+            var label = el("button", "doc-rel link", relation ? relation.label : gettext("source"));
+            label.type = "button";
+            label.title = relation ? relation.help : gettext("What does this document do for the notes? Open it to choose.");
+            label.addEventListener("click", function () {
+                _this.openItem(item.id);
+            });
+            node.appendChild(label);
+            node.appendChild(this.card(item));
+            return node;
         },
 
         // ---------------------------------------------------------- document
 
-        openItem: function (id, keepEditing) {
+        // opens a document in its node, in place; one at a time
+        openItem: function (id) {
             var _this = this;
             return this.get(this.urlFor("item", id)).then(function (data) {
+                var list = $("library-items"),
+                    node = list.querySelector('.doc-node[data-item="' + id + '"]');
+                if (!node) {
+                    // not in the list (a filter, or only in the chat)
+                    node = _this.docNode(data.item);
+                    list.insertBefore(node, list.firstChild);
+                    var empty = list.querySelector(":scope > .space-empty");
+                    if (empty) {
+                        empty.remove();
+                    }
+                }
+                if (_this.openedItem && _this.openedItem !== id) {
+                    _this.closeItem();
+                }
+                var body = node.querySelector(":scope > .doc-body");
+                if (!body) {
+                    body = el("div", "doc-body");
+                    node.appendChild(body);
+                }
                 _this.openedItem = id;
-                _this.renderItem(data, keepEditing);
-                _this.showCentre("document");
-                _this.showPane("centre");
+                node.classList.add("is-open");
+                _this.renderItem(data, body);
+                _this.showPane("documents");
+                if ($("space-work").classList.contains("notes-folded") === false &&
+                        window.matchMedia && window.matchMedia("(max-width: 860px)").matches) {
+                    node.scrollIntoView({block: "start", behavior: "smooth"});
+                } else {
+                    node.scrollIntoView({block: "nearest"});
+                }
             }).catch(this.fail.bind(this));
         },
 
-        renderItem: function (data) {
-            var _this = this, item = data.item, view = $("document-view");
+        closeItem: function () {
+            var node = this.openedItem &&
+                $("library-items").querySelector('.doc-node[data-item="' + this.openedItem + '"]');
+            if (node) {
+                node.classList.remove("is-open");
+                var body = node.querySelector(":scope > .doc-body");
+                if (body) {
+                    body.remove();
+                }
+            }
+            this.openedItem = null;
+        },
+
+        // what a document does for the notes: the reason types of the claim
+        relationPicker: function (item) {
+            var _this = this, row = el("div", "instruments doc-relations");
+            row.setAttribute("role", "group");
+            row.setAttribute("aria-label", gettext("what this document does for the notes"));
+            [{"class": "", label: gettext("source"), help: gettext("only a source, no reason")}]
+                .concat(this.config.relations).forEach(function (relation) {
+                    var choice = button("instrument t-" + (relation["class"] || "source"), relation.label, function () {
+                        _this.post(_this.urlFor("item", item.id), {relation: relation["class"]})
+                            .then(function () {
+                                _this.announce("library");
+                                _this.loadLibrary();
+                            }).catch(_this.fail.bind(_this));
+                    });
+                    choice.title = relation.help;
+                    choice.setAttribute("aria-pressed", (item.relation || "") === relation["class"]);
+                    row.appendChild(choice);
+                });
+            return row;
+        },
+
+        renderItem: function (data, view) {
+            var _this = this, item = data.item;
             view.textContent = "";
 
             var head = el("div", "document-head");
@@ -1128,15 +1362,20 @@
                  formatTime(item.created_at)].join(" :: ")));
             view.appendChild(head);
 
+            view.appendChild(this.relationPicker(item));
+
             var actions = el("div", "document-actions");
+            actions.appendChild(button("link", gettext("close"), function () {
+                _this.closeItem();
+            }));
             actions.appendChild(button("link", gettext("show to everyone"), function () {
                 _this.shown = item.id;
                 _this.room.broadcast("show", {item: item.id});
                 _this.notify(gettext("Everyone in this space now sees this document."));
             }));
             actions.appendChild(button("link", gettext("cite in notes"), function () {
-                _this.pad.insertAtCaret("[" + item.title + "] (#" + item.id + ")\n");
-                _this.showCentre("notes");
+                _this.pad.insertAtCaret(_this.docLink(item));
+                $("pad-text").focus();
             }));
             if (this.sessionId && item.session !== this.sessionId) {
                 actions.appendChild(button("link", gettext("add to this session"), function () {
@@ -1160,11 +1399,7 @@
                     }
                     _this.post(_this.urlFor("itemRemove", item.id)).then(function () {
                         _this.announce("library");
-                        view.textContent = "";
-                        view.appendChild(el("p", "space-empty",
-                            gettext("No document is open. Choose one in the library or in the chat.")));
-                        _this.openedItem = null;
-                        _this.showCentre("notes");
+                        _this.closeItem();
                         _this.loadLibrary();
                         _this.loadChat(true);
                     }).catch(_this.fail.bind(_this));
