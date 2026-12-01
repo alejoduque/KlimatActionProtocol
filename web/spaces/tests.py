@@ -1164,3 +1164,37 @@ class ClaimInSpaceTest(SpaceTestCase):
         self.post(self.url("space_claim"), {"title": u"Rivers are persons"})
         revision = self.claim()["claim"]["revision"]
         self.assertTrue(self.claim(rev=revision)["same"])
+
+    def test_exports_have_the_claim_with_notes_between_reasons(self):
+        import json as _json
+        from premises.models import OBJECTION, SUPPORT
+        self.post(self.url("space_claim"), {"title": u"Rivers are persons"})
+        status, data = self.reason("create", premise_type=SUPPORT,
+                                   text=u"they carry life")
+        first = data["reason"]["id"]
+        status, data = self.reason("create", premise_type=OBJECTION,
+                                   text=u"they cannot speak", parent=first,
+                                   anonymous=True)
+        second = data["reason"]["id"]
+        self.reason("comment", first, text=u"says who?")
+        self.reason("signal", first, kind="agree")
+        PadRevision.objects.create(
+            session=self.session, state=b"x", text=u"all",
+            slots=_json.dumps({"notes": u"we met at the river",
+                               "notes:%d" % first: u"water is a commons",
+                               "notes:999": u"from a removed reason"}))
+        md = self.client.get(self.url("space_session_export",
+                                      self.session.pk)).content.decode("utf-8")
+        claim = md.index(u"## Rivers are persons")
+        self.assertTrue(claim < md.index(u"we met at the river") <
+                        md.index(u"they carry life") <
+                        md.index(u"water is a commons") <
+                        md.index(u"they cannot speak"))
+        self.assertIn(u"[new in this session]", md)
+        self.assertIn(u"  - **but** (someone)", md)  # without a name
+        self.assertIn(u"> says who?", md)
+        self.assertIn(u"agree 1", md)
+        self.assertIn(u"from a removed reason", md)
+        page = self.client.get(self.url("space_session_print",
+                                        self.session.pk)).content.decode("utf-8")
+        self.assertIn(u"water is a commons", page)

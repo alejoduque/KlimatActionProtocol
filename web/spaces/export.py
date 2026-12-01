@@ -144,7 +144,13 @@ class Export(object):
                 lines += [u"", u"## %s" % item.title, u"", item.body]
 
         pad = session.pad_revisions.first()
-        if pad and pad.text.strip():
+        from spaces.outline import markdown_lines, rows
+        claim, outline_rows = rows(session, pad)
+        if claim is not None:
+            # the notes are the claim: its reasons, with the notes between
+            lines += [u""] + markdown_lines(
+                claim, outline_rows, lambda text: self.notes(text, items))
+        elif pad and pad.text.strip():
             lines += [u"", u"## %s" % _("Notes"), u"",
                       self.notes(pad.text, items)]
 
