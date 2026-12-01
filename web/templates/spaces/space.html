@@ -8,7 +8,7 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="same-origin">
     <link rel="stylesheet" href="{% static "css/live.css" %}?v=19" />
-    <link rel="stylesheet" href="{% static "css/spaces.css" %}?v=8" />
+    <link rel="stylesheet" href="{% static "css/spaces.css" %}?v=9" />
 {% endblock %}
 
 {% block body-attrs %} id="space-page"{% endblock %}
@@ -20,104 +20,115 @@
 
     <div class="space-top">
         <h2 id="space-name">{{ space.name }}</h2>
-        <button type="button" id="space-rename" class="link" title="{% trans "Give the space another name. The address shows the new name; old links still work." %}">{% trans "rename" %}</button>
         <form id="space-rename-form" class="space-rename" hidden>
             <input id="space-rename-input" maxlength="120" aria-label="{% trans "name of the space" %}" required>
             <button type="submit">{% trans "save" %}</button>
             <button type="button" class="link" id="space-rename-cancel">{% trans "cancel" %}</button>
         </form>
-        <button type="button" id="copy-link" class="link" title="{% trans "Copy the address of this space, to send it to other people. Whoever has it can enter." %}">{% trans "copy the secret link" %}</button>
-        <button type="button" id="space-more-toggle" class="link space-more-toggle" aria-expanded="false">{% trans "session and more" %}</button>
-        <button type="button" id="rotate-link" class="link space-more" hidden title="{% trans "Make a new address. The old one stops working." %}">{% trans "new link" %}</button>
-        <a class="space-more" href="{% url "space_log" space.token %}" title="{% trans "Everything that happened in this space." %}">{% trans "history" %}</a>
-        <span class="doc-meta space-more">{% trans "files" %}: <span id="space-usage"></span></span>
-        <a class="space-more" href="{% url "space_zip" space.token %}" title="{% trans "All sessions, notes, files, texts and links of this space, in one .zip." %}">{% trans "download all (.zip)" %}</a>
-        {% if space.contention %}<a class="space-more" href="{{ space.contention.get_absolute_url }}">{% trans "the claim" %}</a>{% endif %}
-        <span id="space-group" class="doc-meta space-more" hidden></span>
-    </div>
+        <label class="session-pick" title="{% trans "A meeting of this space. Each meeting has its own notes; the claim stays." %}">
+            <span>{% trans "meeting" %}</span>
+            <select id="session-select" aria-label="{% trans "meeting" %}"></select>
+        </label>
 
-    <div class="session-bar space-more">
-        <label for="session-select" title="{% trans "A session is one meeting. Notes belong to a session; chat and files also work without one." %}">{% trans "session" %}</label>
-        <select id="session-select" title="{% trans "A session is one meeting. Notes belong to a session; chat and files also work without one." %}"></select>
-        <span id="session-start-tools">
-            <input id="session-title" maxlength="200" placeholder="{% trans "title of a new session" %}" aria-label="{% trans "title of a new session" %}">
-            <button type="button" id="session-start" title="{% trans "Start a meeting. Everyone here can then write the notes." %}">{% trans "start" %}</button>
-        </span>
-        <button type="button" id="session-end" class="link" hidden>{% trans "end the session" %}</button>
-        <a id="session-export" href="#" hidden title="{% trans "The chat, the notes and the list of files of this session, as one file." %}">{% trans "export .md" %}</a>
-        <a id="session-zip" href="#" hidden title="{% trans "The notes with every file, text and link of this session, in one .zip. The links in the notes open the files in the same folder." %}">{% trans "download .zip" %}</a>
-        <a id="session-print" href="#" hidden target="_blank" rel="noopener" title="{% trans "The session as a page to print, with the board as a drawing. Save it as PDF from the print window." %}">{% trans "PDF" %}</a>
-        <a id="session-log" href="#" hidden>{% trans "its history" %}</a>
-    </div>
+        {# save: what goes out of KLAP #}
+        <details class="space-menu" id="save-menu">
+            <summary>{% trans "save" %} &#9662;</summary>
+            <div class="space-menu-panel">
+                <a id="session-export" href="#" hidden title="{% trans "The chat, the notes and the list of files of this session, as one file." %}">{% trans "notes as .md" %}</a>
+                <a id="session-zip" href="#" hidden title="{% trans "The notes with every file, text and link of this session, in one .zip. The links in the notes open the files in the same folder." %}">{% trans "meeting as .zip" %}</a>
+                <a id="session-print" href="#" hidden target="_blank" rel="noopener" title="{% trans "The session as a page to print, with the board as a drawing. Save it as PDF from the print window." %}">{% trans "PDF" %}</a>
+                <a href="{% url "space_zip" space.token %}" title="{% trans "All sessions, notes, files, texts and links of this space, in one .zip." %}">{% trans "everything as .zip" %}</a>
+                <button type="button" id="copy-all" class="link" title="{% trans "The claim, the reasons and the notes, as plain text." %}">{% trans "copy all as text" %}</button>
+            </div>
+        </details>
 
-    <details id="meetings" class="meetings space-more">
-        <summary title="{% trans "Plan the next meetings, and put them in your calendar." %}">{% trans "planned meetings" %} <span id="meetings-count"></span></summary>
-        <ul id="meeting-list" class="meeting-list"></ul>
-        <form id="meeting-form" class="meeting-form">
-            <input id="meeting-title" maxlength="200" required placeholder="{% trans "title of the meeting" %}" aria-label="{% trans "title of the meeting" %}">
-            <input type="datetime-local" id="meeting-start" required aria-label="{% trans "date and time" %}">
-            <select id="meeting-length" aria-label="{% trans "how long" %}">
-                <option value="30">30 min</option>
-                <option value="60">1 h</option>
-                <option value="90" selected>1 h 30</option>
-                <option value="120">2 h</option>
-                <option value="180">3 h</option>
-                <option value="240">4 h</option>
-            </select>
-            <input id="meeting-note" maxlength="2000" placeholder="{% trans "what it is about (if you want)" %}" aria-label="{% trans "what it is about" %}">
-            <button type="submit">{% trans "plan" %}</button>
-        </form>
-        <p class="doc-meta">
-            {% trans "All meetings of this space, for your calendar:" %}
-            <input id="calendar-url" readonly aria-label="{% trans "address of the calendar of this space" %}">
-            <button type="button" id="calendar-copy" class="link">{% trans "copy" %}</button>
-        </p>
-        <p class="doc-meta">{% trans "In Google Calendar: Other calendars, +, From URL, and paste it. Google reads it again only every few hours. The address and each meeting carry the secret link of this space: whoever has them can enter." %}</p>
-    </details>
+        {# more: the space, its meetings and calendar #}
+        <details class="space-menu" id="more-menu">
+            <summary>{% trans "more" %} &#9662;</summary>
+            <div class="space-menu-panel">
+                <button type="button" id="space-rename" class="link" title="{% trans "Give the space another name. The address shows the new name; old links still work." %}">{% trans "rename" %}</button>
+                <button type="button" id="copy-link" class="link" title="{% trans "Copy the address of this space, to send it to other people. Whoever has it can enter." %}">{% trans "copy the secret link" %}</button>
+                <button type="button" id="rotate-link" class="link" hidden title="{% trans "Make a new address. The old one stops working." %}">{% trans "new link" %}</button>
+                <a href="{% url "space_log" space.token %}" title="{% trans "Everything that happened in this space." %}">{% trans "history" %}</a>
+                <a id="session-log" href="#" hidden>{% trans "history of this meeting" %}</a>
+                {% if space.contention %}<a href="{{ space.contention.get_absolute_url }}">{% trans "the claim on the map" %}</a>{% endif %}
+                <span class="doc-meta">{% trans "files" %}: <span id="space-usage"></span></span>
+                <span id="space-group" class="doc-meta" hidden></span>
+                <span id="session-start-tools" class="session-new">
+                    <input id="session-title" maxlength="200" placeholder="{% trans "title of a new meeting" %}" aria-label="{% trans "title of a new meeting" %}">
+                    <button type="button" id="session-start" class="link" title="{% trans "Start a meeting with this title. Without it, a meeting starts by itself when someone writes." %}">{% trans "start" %}</button>
+                </span>
+                <button type="button" id="session-end" class="link" hidden title="{% trans "Close this meeting: its notes stay as they are, and the next one starts on a clean page. The claim and its reasons stay." %}">{% trans "end the meeting" %}</button>
+            <details id="meetings" class="meetings">
+                <summary title="{% trans "Plan the next meetings, and put them in your calendar." %}">{% trans "planned meetings" %} <span id="meetings-count"></span></summary>
+                <ul id="meeting-list" class="meeting-list"></ul>
+                <form id="meeting-form" class="meeting-form">
+                    <input id="meeting-title" maxlength="200" required placeholder="{% trans "title of the meeting" %}" aria-label="{% trans "title of the meeting" %}">
+                    <input type="datetime-local" id="meeting-start" required aria-label="{% trans "date and time" %}">
+                    <select id="meeting-length" aria-label="{% trans "how long" %}">
+                        <option value="30">30 min</option>
+                        <option value="60">1 h</option>
+                        <option value="90" selected>1 h 30</option>
+                        <option value="120">2 h</option>
+                        <option value="180">3 h</option>
+                        <option value="240">4 h</option>
+                    </select>
+                    <input id="meeting-note" maxlength="2000" placeholder="{% trans "what it is about (if you want)" %}" aria-label="{% trans "what it is about" %}">
+                    <button type="submit">{% trans "plan" %}</button>
+                </form>
+                <p class="doc-meta">
+                    {% trans "All meetings of this space, for your calendar:" %}
+                    <input id="calendar-url" readonly aria-label="{% trans "address of the calendar of this space" %}">
+                    <button type="button" id="calendar-copy" class="link">{% trans "copy" %}</button>
+                </p>
+                <p class="doc-meta">{% trans "In Google Calendar: Other calendars, +, From URL, and paste it. Google reads it again only every few hours. The address and each meeting carry the secret link of this space: whoever has them can enter." %}</p>
+            </details>
+            <details class="anarlog">
+                <summary>{% trans "meeting summaries with anarlog" %}</summary>
+                <p>{% blocktrans trimmed %}<a href="https://anarlog.so/download" target="_blank" rel="noopener noreferrer">Anarlog</a> is free software that you install on your computer. It records the sound of your computer, writes the words and makes a summary, without a bot in the call. KLAP cannot start it or see it. KLAP only receives the summary, when you give it.{% endblocktrans %}</p>
+                <ol class="anarlog-steps">
+                    <li>
+                        <strong>{% trans "Install" %}.</strong>
+                        {% blocktrans trimmed %}Get <a href="https://anarlog.so/download" target="_blank" rel="noopener noreferrer">anarlog for macOS, Windows or Linux</a>, and choose a local model if nothing should leave your computer. Check in a test call that it hears the other people, not only you.{% endblocktrans %}
+                    </li>
+                    <li>
+                        <strong>{% trans "Before you record" %}.</strong>
+                        {% trans "Ask everyone. Then press the button: everyone here sees that you are taking notes, and it stays in the history. KLAP cannot check this: it depends on your word." %}
+                        <div>
+                            <button type="button" id="notes-toggle" disabled>{% trans "I'm taking notes" %}</button>
+                            <span id="notes-need-session" class="doc-meta">{% trans "start a session first" %}</span>
+                        </div>
+                    </li>
+                    <li>
+                        <strong>{% trans "Bring the summary here" %}.</strong>
+                        {% trans "In anarlog, export the meeting as Markdown, and drop the file here or paste the text. With its command line:" %}
+                        <code>anarlog meetings export MEETING_ID --format markdown --output meeting.md</code>
+                        <div id="anarlog-drop" class="anarlog-drop">
+                            <input type="file" id="anarlog-file" accept=".md,.markdown,.txt,text/markdown,text/plain" aria-label="{% trans "the Markdown file" %}">
+                            <textarea id="anarlog-markdown" rows="5" placeholder="{% trans "or paste the Markdown here" %}" aria-label="{% trans "the Markdown of the meeting" %}"></textarea>
+                        </div>
+                        <p id="anarlog-transcript-line" hidden>
+                            <label><input type="checkbox" id="anarlog-transcript"> {% trans "also keep the transcript, with the exact words of everyone. Everyone with the link can read it." %}</label>
+                        </p>
+                        <div id="anarlog-preview" class="document-text"></div>
+                        <button type="button" id="anarlog-import" disabled>{% trans "file in this session" %}</button>
+                    </li>
+                </ol>
+                <details class="anarlog-hook">
+                    <summary>{% trans "or file summaries automatically" %} :: <span id="anarlog-hook-state"></span></summary>
+                    <p>{% trans "In anarlog: Settings, Developers, Webhooks. Add this address (the site must use https). Anarlog shows a secret one time: paste it here. Summaries arrive while anarlog is open, in the session that is open here, or else in the latest one." %}</p>
+                    <p><input id="anarlog-hook-url" readonly aria-label="{% trans "the webhook address" %}"></p>
+                    <p><input id="anarlog-hook-secret" autocomplete="off" placeholder="whsec_…" aria-label="{% trans "the secret of anarlog" %}"></p>
+                    <p><label><input type="checkbox" id="anarlog-hook-transcript"> {% trans "also keep transcripts" %}</label></p>
+                    <button type="button" id="anarlog-hook-save">{% trans "connect" %}</button>
+                </details>
+            </details>
+            </div>
+        </details>
+    </div>
 
     <p id="notes-banner" class="notes-banner" role="status" hidden></p>
     <p id="space-notice" class="space-notice" role="status" hidden></p>
-
-    <details class="anarlog space-more">
-        <summary>{% trans "meeting summaries with anarlog" %}</summary>
-        <p>{% blocktrans trimmed %}<a href="https://anarlog.so/download" target="_blank" rel="noopener noreferrer">Anarlog</a> is free software that you install on your computer. It records the sound of your computer, writes the words and makes a summary, without a bot in the call. KLAP cannot start it or see it. KLAP only receives the summary, when you give it.{% endblocktrans %}</p>
-        <ol class="anarlog-steps">
-            <li>
-                <strong>{% trans "Install" %}.</strong>
-                {% blocktrans trimmed %}Get <a href="https://anarlog.so/download" target="_blank" rel="noopener noreferrer">anarlog for macOS, Windows or Linux</a>, and choose a local model if nothing should leave your computer. Check in a test call that it hears the other people, not only you.{% endblocktrans %}
-            </li>
-            <li>
-                <strong>{% trans "Before you record" %}.</strong>
-                {% trans "Ask everyone. Then press the button: everyone here sees that you are taking notes, and it stays in the history. KLAP cannot check this: it depends on your word." %}
-                <div>
-                    <button type="button" id="notes-toggle" disabled>{% trans "I'm taking notes" %}</button>
-                    <span id="notes-need-session" class="doc-meta">{% trans "start a session first" %}</span>
-                </div>
-            </li>
-            <li>
-                <strong>{% trans "Bring the summary here" %}.</strong>
-                {% trans "In anarlog, export the meeting as Markdown, and drop the file here or paste the text. With its command line:" %}
-                <code>anarlog meetings export MEETING_ID --format markdown --output meeting.md</code>
-                <div id="anarlog-drop" class="anarlog-drop">
-                    <input type="file" id="anarlog-file" accept=".md,.markdown,.txt,text/markdown,text/plain" aria-label="{% trans "the Markdown file" %}">
-                    <textarea id="anarlog-markdown" rows="5" placeholder="{% trans "or paste the Markdown here" %}" aria-label="{% trans "the Markdown of the meeting" %}"></textarea>
-                </div>
-                <p id="anarlog-transcript-line" hidden>
-                    <label><input type="checkbox" id="anarlog-transcript"> {% trans "also keep the transcript, with the exact words of everyone. Everyone with the link can read it." %}</label>
-                </p>
-                <div id="anarlog-preview" class="document-text"></div>
-                <button type="button" id="anarlog-import" disabled>{% trans "file in this session" %}</button>
-            </li>
-        </ol>
-        <details class="anarlog-hook">
-            <summary>{% trans "or file summaries automatically" %} :: <span id="anarlog-hook-state"></span></summary>
-            <p>{% trans "In anarlog: Settings, Developers, Webhooks. Add this address (the site must use https). Anarlog shows a secret one time: paste it here. Summaries arrive while anarlog is open, in the session that is open here, or else in the latest one." %}</p>
-            <p><input id="anarlog-hook-url" readonly aria-label="{% trans "the webhook address" %}"></p>
-            <p><input id="anarlog-hook-secret" autocomplete="off" placeholder="whsec_…" aria-label="{% trans "the secret of anarlog" %}"></p>
-            <p><label><input type="checkbox" id="anarlog-hook-transcript"> {% trans "also keep transcripts" %}</label></p>
-            <button type="button" id="anarlog-hook-save">{% trans "connect" %}</button>
-        </details>
-    </details>
 
     <div id="space-panes" class="space-panes">
         <div id="space-work" class="work-pane">
@@ -129,10 +140,7 @@
                     </span>
                 </div>
                 <div class="notes-view">
-                    <div id="pad-empty" class="pad-empty">
-                        <p>{% trans "Notes belong to a session: one meeting. Start a session, and everyone here can write in the same text at the same time." %}</p>
-                        <button type="button" id="pad-start">{% trans "start a session and take notes" %}</button>
-                    </div>
+                    <p id="pad-empty" class="pad-empty doc-meta" hidden></p>
                     <div class="pad-tools">
                         <span id="pad-status" class="doc-meta" role="status"></span>
                         <button type="button" id="pad-history-toggle" class="link" title="{% trans "See what the notes said before, and bring a version back." %}">{% trans "older versions" %}</button>
@@ -158,7 +166,6 @@
                     </div>
                 </div>
                 <div class="board-view">
-                    <p class="pad-empty board-no-session">{% trans "The board belongs to a session, like the notes. Start a session first." %}</p>
                     <div id="board-tools" class="board-tools" role="toolbar" aria-label="{% trans "tools of the board" %}"></div>
                     <div id="board"></div>
                 </div>
@@ -310,10 +317,10 @@
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/split.js" %}?v=1"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/moves.js" %}?v=3"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/dates.js" %}?v=1"></script>
-<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/outline.js" %}?v=1"></script>
-<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/together.js" %}?v=1"></script>
-<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/board.js" %}?v=2"></script>
-<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/space.js" %}?v=8"></script>
+<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/outline.js" %}?v=2"></script>
+<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/together.js" %}?v=2"></script>
+<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/board.js" %}?v=3"></script>
+<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/space.js" %}?v=9"></script>
 <script type="text/javascript">
     new arguman.assembly.Space({{ space_config|safe }}).start();
 </script>

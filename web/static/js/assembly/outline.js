@@ -376,40 +376,37 @@
                 });
                 line.appendChild(change);
             }
-            line.appendChild(document.createTextNode(" :: "));
-            var copy = button("link", gettext("copy all as text"),
-                              gettext("The claim, the reasons and the notes, as plain text."));
-            copy.addEventListener("click", function () {
-                var text = _this.renderText();
-                (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject())
-                    .then(function () {
-                        _this.space.notify(gettext("Copied."));
-                    }).catch(function () {});
-            });
-            line.appendChild(copy);
+
             head.appendChild(line);
         },
 
         claimForm: function () {
             var _this = this, form = el("form", "claim-form");
-            form.appendChild(el("p", "claim-ask", gettext("What is this space about? Write it as one sentence: it becomes the claim, and the reasons in the notes answer it.")));
+            form.appendChild(el("p", "claim-ask doc-meta", gettext("What is this space about? Write it as one sentence: it becomes the claim, and the reasons in the notes answer it.")));
+            var row = el("div", "claim-row");
             var title = el("input");
             title.name = "title";
             title.maxLength = 255;
             title.value = this.claim ? "" : (this.options.spaceName() || "");
             title.setAttribute("aria-label", gettext("the claim"));
-            form.appendChild(title);
-            var make = button(null, gettext("make it the claim"));
+            row.appendChild(title);
+            var make = button("claim-make", gettext("make it the claim"));
             make.type = "submit";
-            form.appendChild(make);
-            form.appendChild(el("p", "doc-meta", gettext("or use a claim of KLAP: paste its address")));
+            row.appendChild(make);
+            form.appendChild(row);
+            // a claim that exists already, behind one more click
+            var other = el("details", "claim-other");
+            other.appendChild(el("summary", null, gettext("or use a claim of KLAP: paste its address")));
+            var otherRow = el("div", "claim-row");
             var address = el("input");
             address.name = "url";
             address.placeholder = "https://…";
             address.setAttribute("aria-label", gettext("the address of a claim"));
-            form.appendChild(address);
+            otherRow.appendChild(address);
             var use = button("link", gettext("use this claim"));
-            form.appendChild(use);
+            otherRow.appendChild(use);
+            other.appendChild(otherRow);
+            form.appendChild(other);
             if (this.claim) {
                 var cancel = button("link", gettext("cancel"));
                 cancel.addEventListener("click", function () {
@@ -461,6 +458,9 @@
         renderReasons: function () {
             var _this = this, list = this.list, seen = {};
             this.list.classList.toggle("is-empty", !this.reasons.length);
+            if (this.list.parentNode) {
+                this.list.parentNode.classList.toggle("has-reasons", !!this.reasons.length);
+            }
             this.reasons.forEach(function (reason, index) {
                 seen[reason.id] = true;
                 var block = _this.blocks[reason.id];

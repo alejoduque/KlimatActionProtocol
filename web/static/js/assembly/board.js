@@ -51,6 +51,42 @@
         return node;
     }
 
+    // a hand of 9 x 9 pixels, the corner to drag an element by
+    var HAND = [
+        "..#.#.#..",
+        "..#.#.#..",
+        "#.#.#.#..",
+        "#.#####..",
+        "#######..",
+        ".######..",
+        ".######..",
+        "..####...",
+        "..####..."
+    ];
+
+    function handIcon() {
+        var icon = svg("svg", {viewBox: "0 0 9 9", width: "13", height: "13",
+                               "aria-hidden": "true", "class": "hand-icon"});
+        HAND.forEach(function (row, y) {
+            for (var x = 0; x < row.length; x++) {
+                if (row.charAt(x) === "#") {
+                    svg("rect", {x: x, y: y, width: 1, height: 1}, icon);
+                }
+            }
+        });
+        return icon;
+    }
+
+    function handle(kind, id) {
+        var node = el("span", "board-handle");
+        node.setAttribute("data-" + kind, id);
+        node.setAttribute("role", "button");
+        node.setAttribute("aria-label", gettext("drag"));
+        node.title = gettext("Drag me to move it.");
+        node.appendChild(handIcon());
+        return node;
+    }
+
     function newId() {
         return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     }
@@ -242,6 +278,8 @@
             this.layer.appendChild(this.svg);
             this.cardLayer = el("div", "board-cards");
             this.layer.appendChild(this.cardLayer);
+            this.handleLayer = el("div", "board-handles");
+            this.layer.appendChild(this.handleLayer);
             element.appendChild(this.layer);
             this.empty = el("p", "board-empty");
             element.appendChild(this.empty);
@@ -497,6 +535,7 @@
 
         fillCard: function (node, card) {
             node.textContent = "";
+            node.appendChild(handle("card", node.getAttribute("data-card")));
             if (card.kind === "doc") {
                 var item = this.options.item(card.item) || {title: card.title || "#" + card.item},
                     relation = this.relation(item.relation);
@@ -560,16 +599,47 @@
         },
 
         renderShapes: function () {
-            var _this = this, group = this.drawn;
+            var _this = this, group = this.drawn, hands = this.handleLayer,
+                dragged = this.action && this.action.type === "shape" ? this.action : null;
             group.textContent = "";
+            hands.textContent = "";
             if (this.shapes) {
                 this.shapes.forEach(function (shape, id) {
                     var selected = _this.selected && _this.selected.type === "shape" &&
                                    _this.selected.id === id;
+                    if (dragged && dragged.id === id) {
+                        shape = Object.assign({}, shape, {pts: dragged.pts});
+                    }
                     _this.drawShape(group, shape, selected);
+                    var corner = _this.cornerOf(shape);
+                    if (corner) {
+                        var hand = handle("shape", id);
+                        hand.style.left = (corner[0] - 16) + "px";
+                        hand.style.top = (corner[1] - 16) + "px";
+                        hand.classList.toggle("is-selected", !!selected);
+                        hands.appendChild(hand);
+                    }
                 });
             }
             this.fitSvg();
+        },
+
+        // the top left of a shape, for its hand; none for an arrow that
+        // hangs on cards (it moves with them)
+        cornerOf: function (shape) {
+            var pts = shape.pts || [];
+            if (shape.tool === "arrow" && (shape.from || shape.to)) {
+                return null;
+            }
+            if (pts.length < 2) {
+                return null;
+            }
+            var x = Infinity, y = Infinity;
+            for (var i = 0; i + 1 < pts.length; i += 2) {
+                x = Math.min(x, pts[i]);
+                y = Math.min(y, pts[i + 1]);
+            }
+            return [x, y];
         },
 
         drawShape: function (group, shape, selected) {
@@ -806,6 +876,22 @@
                 return;
             }
             event.preventDefault();
+            var hand = event.target.closest && event.target.closest(".board-handle");
+            if (hand) {
+                var cardId = hand.getAttribute("data-card"), shapeId = hand.getAttribute("data-shape");
+                if (cardId && this.cards.get(cardId)) {
+                    var held = this.cards.get(cardId);
+                    this.select({type: "card", id: cardId});
+                    this.action = {type: "card", id: cardId, start: p, x: held.x, y: held.y,
+                                   moved: false, byHand: true};
+                } else if (shapeId && this.shapes.get(shapeId)) {
+                    var shape = this.shapes.get(shapeId);
+                    this.select({type: "shape", id: shapeId});
+                    this.action = {type: "shape", id: shapeId, start: p,
+                                   from: shape.pts.slice(), pts: shape.pts.slice()};
+                }
+                return;
+            }
             var tool = this.tool, card = this.cardAt(p.x, p.y);
             if (tool === "select") {
                 if (card) {
@@ -867,6 +953,14 @@
                 this.applyView();
                 return;
             }
+            if (action.type === "shape") {
+                var sx = p.x - action.start.x, sy = p.y - action.start.y;
+                action.pts = action.from.map(function (value, index) {
+                    return round(value + (index % 2 ? sy : sx));
+                });
+                this.renderSoon();
+                return;
+            }
             if (action.type === "card") {
                 var dx = p.x - action.start.x, dy = p.y - action.start.y;
                 if (!action.moved && Math.hypot(dx, dy) * this.view.z < 4) {
@@ -915,11 +1009,18 @@
             var p = this.point(event), tolerance = 6 / this.view.z;
             if (action.type === "pan") {
                 this.keepView();
+            } else if (action.type === "shape") {
+                var moved = this.shapes.get(action.id);
+                if (moved && action.pts.join() !== action.from.join()) {
+                    this.setShape(action.id, Object.assign({}, moved, {pts: action.pts}));
+                } else {
+                    this.render();
+                }
             } else if (action.type === "card") {
                 if (action.moved) {
                     this.moveCard(action.id, round(action.x + p.x - action.start.x),
                                   round(action.y + p.y - action.start.y), true);
-                } else {
+                } else if (!action.byHand) {
                     var card = this.cards.get(action.id);
                     if (card && card.kind === "doc") {
                         this.options.openItem(card.item);

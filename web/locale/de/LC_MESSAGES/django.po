@@ -2066,3 +2066,45 @@ msgstr "neu in dieser Sitzung"
 
 msgid "changed in this session"
 msgstr "in dieser Sitzung geändert"
+
+msgid "A meeting of this space. Each meeting has its own notes; the claim stays."
+msgstr "Ein Treffen dieses Raums. Jedes Treffen hat seine Notizen; die Behauptung bleibt."
+
+msgid "meeting"
+msgstr "Treffen"
+
+msgid "notes as .md"
+msgstr "Notizen als .md"
+
+msgid "meeting as .zip"
+msgstr "Treffen als .zip"
+
+msgid "everything as .zip"
+msgstr "alles als .zip"
+
+msgid "The claim, the reasons and the notes, as plain text."
+msgstr "Die Behauptung, die Gründe und die Notizen, als einfacher Text."
+
+msgid "copy all as text"
+msgstr "alles als Text kopieren"
+
+msgid "more"
+msgstr "mehr"
+
+msgid "history of this meeting"
+msgstr "Verlauf dieses Treffens"
+
+msgid "the claim on the map"
+msgstr "die Behauptung auf der Karte"
+
+msgid "title of a new meeting"
+msgstr "Titel eines neuen Treffens"
+
+msgid "Start a meeting with this title. Without it, a meeting starts by itself when someone writes."
+msgstr "Beginne ein Treffen mit diesem Titel. Ohne ihn beginnt ein Treffen von selbst, wenn jemand schreibt."
+
+msgid "Close this meeting: its notes stay as they are, and the next one starts on a clean page. The claim and its reasons stay."
+msgstr "Schließe dieses Treffen: seine Notizen bleiben, wie sie sind, und das nächste beginnt auf einer leeren Seite. Die Behauptung und ihre Gründe bleiben."
+
+msgid "end the meeting"
+msgstr "Treffen beenden"

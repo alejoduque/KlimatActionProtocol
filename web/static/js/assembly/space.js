@@ -258,7 +258,13 @@
                 view: document.querySelector("#space-centre .notes-view"),
                 textarea: $("pad-text"),
                 insert: function (text) {
-                    _this.outline.insertLine(text);
+                    if (_this.sessionId) {
+                        _this.outline.insertLine(text);
+                        return;
+                    }
+                    _this.ensureSession().then(function () {
+                        _this.outline.insertLine(text);
+                    }).catch(function () {});
                 },
                 openItem: function (id) {
                     _this.showPane("library");
@@ -423,6 +429,96 @@
 
         // ------------------------------------------------- sessions and page
 
+        // Without an open meeting, the notes and the board are ready anyway:
+        // the first touch starts a meeting (titled with the date), so nobody
+        // has to press "start". Looking does not start one.
+        ensureSession: function () {
+            var _this = this;
+            if (this.sessionId) {
+                return Promise.resolve(this.sessionId);
+            }
+            if (this.starting) {
+                return this.starting;
+            }
+            if (!this.requireName()) {
+                return Promise.reject(new Error("name"));
+            }
+            var due = this.dueMeeting(), typed = $("pad-text").value;
+            this.starting = this.post(this.urls.sessionNew, {
+                title: "", meeting: due ? due.id : null
+            }).then(function (data) {
+                var id = data.session.id;
+                _this.announce("session");
+                _this.selectSession(id);
+                // what was typed before the meeting opened goes into it
+                if (typed.trim()) {
+                    _this.pad.appendLine(id, typed);
+                }
+                return _this.refreshState().then(function () {
+                    return id;
+                });
+            });
+            this.starting.then(function () {
+                _this.starting = null;
+            }, function () {
+                _this.starting = null;
+            });
+            return this.starting;
+        },
+
+        bindAutoSession: function () {
+            var _this = this;
+            function start() {
+                if (!_this.sessionId) {
+                    _this.ensureSession().then(function () {
+                        var text = $("pad-text");
+                        text.focus();
+                        text.setSelectionRange(text.value.length, text.value.length);
+                    }).catch(function () {});
+                }
+            }
+            $("pad-text").addEventListener("focus", start);
+            $("board").addEventListener("pointerdown", start, true);
+        },
+
+        // the "save" and "more" menus: one open at a time; Escape or a
+        // click outside closes them
+        bindMenus: function () {
+            var menus = Array.prototype.slice.call(document.querySelectorAll(".space-menu"));
+            function closeAll(except) {
+                menus.forEach(function (menu) {
+                    if (menu !== except) {
+                        menu.open = false;
+                    }
+                });
+            }
+            menus.forEach(function (menu) {
+                menu.addEventListener("toggle", function () {
+                    if (menu.open) {
+                        closeAll(menu);
+                    }
+                });
+                // a choice in "save" closes it
+                menu.querySelector(".space-menu-panel").addEventListener("click", function (event) {
+                    if (menu.id === "save-menu" && event.target.closest("a, button")) {
+                        setTimeout(function () {
+                            menu.open = false;
+                        }, 50);
+                    }
+                });
+            });
+            document.addEventListener("click", function (event) {
+                if (!event.target.closest(".space-menu")) {
+                    closeAll(null);
+                }
+            });
+            document.addEventListener("keydown", function (event) {
+                if (event.key === "Escape") {
+                    closeAll(null);
+                }
+            });
+        },
+
         bindPage: function () {
             var _this = this;
 
@@ -447,8 +543,16 @@
             $("session-start").addEventListener("click", function () {
                 startSession();
             });
-            $("pad-start").addEventListener("click", function () {
-                startSession();
+            this.bindAutoSession();
+            this.bindMenus();
+            $("copy-all").addEventListener("click", function () {
+                var text = _this.outline ? _this.outline.renderText() : $("pad-text").value;
+                (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject())
+                    .then(function () {
+                        _this.notify(gettext("Copied."));
+                    }).catch(function () {
+                        window.prompt(gettext("Copy this text:"), text);
+                    });
             });
             this.bindMeetings();
             $("session-title").addEventListener("keydown", function (event) {
@@ -473,14 +577,9 @@
                 new ResizeObserver(fit).observe($("space"));
             }
 
-            // on a narrow screen the session and the rest fold away
-            $("space-more-toggle").addEventListener("click", function () {
-                var open = $("space").classList.toggle("is-more");
-                $("space-more-toggle").setAttribute("aria-expanded", open);
-            });
             $("session-end").addEventListener("click", function () {
                 var current = _this.state.current;
-                if (!current || !window.confirm(gettext("End this session for everyone?"))) {
+                if (!current || !window.confirm(gettext("End this meeting for everyone? Its notes stay; the next meeting starts on a clean page."))) {
                     return;
                 }
                 _this.stopTakingNotes();
@@ -624,7 +723,7 @@
                     return Math.max(120, panes.clientHeight - 140);
                 },
                 initial: function () {
-                    return Math.round(panes.clientHeight * (narrow.matches ? 0.5 : 0.34));
+                    return Math.round(panes.clientHeight * (narrow.matches ? 0.5 : 0.24));
                 },
                 // on a phone the notes come first; a new guest needs the chat
                 folded: narrow.matches && this.named,
@@ -655,7 +754,7 @@
                     return Math.max(240, work.clientWidth - 260);
                 },
                 initial: function () {
-                    return Math.round(work.clientWidth * 0.42);
+                    return Math.round(work.clientWidth * 0.32);
                 },
                 apply: function (size, folded) {
                     work.style.setProperty("--docs-width", size + "px");
@@ -779,8 +878,8 @@
             } else {
                 this.pad.close();
                 $("pad-text").value = "";
-                $("pad-text").disabled = true;
-                $("pad-status").textContent = gettext("start a session to take notes");
+                $("pad-text").disabled = false;  // the first touch starts a meeting
+                $("pad-status").textContent = gettext("write: a meeting starts by itself");
             }
             this.renderSessionTools();
         },

@@ -109,7 +109,7 @@
 
 .space-top h2 {
     margin: 0;
-    font-size: 22px;
+    font-size: 17px;
 }
 
 .space-rename {
@@ -378,8 +378,8 @@
 }
 
 .pane h3 {
-    margin: 0 0 6px;
-    font-size: 15px;
+    margin: 0 0 4px;
+    font-size: 12.5px;
 }
 
 .pane-head {
@@ -391,7 +391,7 @@
 }
 
 .pane-folds {
-    font-size: 13px;
+    font-size: 12px;
 }
 
 .pane-folds button[aria-pressed="true"] {
@@ -678,10 +678,7 @@
     display: block;
 }
 
-.no-session .pad-tools,
-.no-session #pad-text {
-    display: none;
-}
+
 
 .pad-history {
     border: 1px dashed var(--ink);
@@ -1094,14 +1091,7 @@
         font-size: 13px;
     }
 
-    .space button.space-more-toggle {
-        display: inline;
-    }
 
-    /* the session and the rest: under "session and more" */
-    .space:not(.is-more) .space-more {
-        display: none;
-    }
 
     /* the same rows, in the height between the top and the people bar;
        the notes and the documents one under the other */
@@ -1197,9 +1187,7 @@
     margin-left: 6px;
 }
 
-.no-session .pad-moves-box {
-    display: none;
-}
+
 
 @media (max-width: 860px) {
     /* one line that scrolls sideways, so the notes keep their room */
@@ -1252,10 +1240,7 @@
     display: block;
 }
 
-.no-session .board-tools,
-.no-session #board {
-    display: none;
-}
+
 
 .board-tools {
     margin: 0 0 6px;
@@ -1859,4 +1844,315 @@
     font: 15px/1.5 "Courier New", Courier, monospace;
     border: 2px dashed var(--ink);
     padding: 6px 8px;
+}
+
+
+/* ------------------------------------------- one line on top, two menus */
+
+.space-top {
+    position: relative;
+    gap: 2px 14px;
+    margin-bottom: 4px;
+    font-size: 13px;
+}
+
+.space-top .session-pick {
+    display: inline-flex;
+    gap: 6px;
+    align-items: baseline;
+    font-weight: normal;
+    color: var(--meta);
+}
+
+.space-top .session-pick::before {
+    content: none;
+}
+
+.space-top #session-select {
+    font-size: 12px;
+    padding: 1px 4px;
+    max-width: 260px;
+}
+
+.space-menu {
+    position: relative;
+}
+
+.space-menu > summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 1px 8px;
+    border: 1px solid var(--ink);
+    user-select: none;
+}
+
+.space-menu > summary::-webkit-details-marker {
+    display: none;
+}
+
+.space-menu[open] > summary {
+    background: var(--ink);
+    color: var(--paper);
+}
+
+.space-menu-panel {
+    position: absolute;
+    z-index: 30;
+    top: calc(100% + 4px);
+    left: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    min-width: 230px;
+    max-width: min(520px, calc(100vw - 32px));
+    max-height: 70vh;
+    overflow-y: auto;
+    padding: 10px 12px;
+    background: var(--paper);
+    border: 3px double var(--ink);
+    font-size: 13px;
+}
+
+#more-menu .space-menu-panel {
+    min-width: 300px;
+}
+
+.space-menu-panel > a[hidden],
+.space-menu-panel > button[hidden],
+.space-menu-panel > span[hidden] {
+    display: none;
+}
+
+.space-menu-panel .session-new {
+    display: flex;
+    gap: 6px;
+    align-items: baseline;
+}
+
+.space-menu-panel .session-new[hidden] {
+    display: none;
+}
+
+.space-menu-panel #session-title {
+    width: 180px;
+    font-size: 12.5px;
+}
+
+.space-menu-panel .meetings,
+.space-menu-panel .anarlog {
+    width: 100%;
+    margin: 4px 0 0;
+    border-top: 1px solid var(--ink);
+    border-bottom: 0;
+    padding: 4px 0 0;
+}
+
+/* the editor takes the room */
+.space #pad-text {
+    min-height: 12em;
+}
+
+.claim-outline.has-reasons #pad-text {
+    min-height: 5em;
+}
+
+/* smaller words around the notes */
+.pad-tools {
+    font-size: 12px;
+}
+
+.claim-ui .pad-moves button.instrument {
+    font-size: 11.5px;
+    padding: 0 6px;
+}
+
+.pad-moves-box .aid-above {
+    font-size: 11.5px;
+}
+
+.pad-next {
+    font-size: 12.5px;
+    margin-top: 4px;
+}
+
+.claim-line {
+    font-size: 11.5px;
+}
+
+.reason-meta,
+.reason-meta .link {
+    font-size: 11px;
+}
+
+.claim-head .claim-title {
+    font-size: 17px;
+}
+
+@media (max-width: 860px) {
+    .pad-moves-box .aid-above {
+        display: none;
+    }
+    .space-menu-panel {
+        position: fixed;
+        top: auto;
+        left: 16px;
+        right: 16px;
+        max-width: none;
+    }
+}
+
+/* the hand in the corner of an element of the board: drag it, with any tool */
+.board-handle {
+    position: absolute;
+    top: -9px;
+    right: -9px;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 19px;
+    height: 19px;
+    box-sizing: border-box;
+    background: var(--paper);
+    border: 1px solid var(--ink);
+    cursor: grab;
+    opacity: 0.35;
+    touch-action: none;
+}
+
+.board-handles .board-handle {
+    top: auto;
+    right: auto;
+}
+
+.board-handle:active {
+    cursor: grabbing;
+}
+
+.board-card:hover .board-handle,
+.board-card.is-selected .board-handle,
+.board-handle.is-selected,
+.board-handle:hover {
+    opacity: 1;
+}
+
+.hand-icon rect {
+    fill: var(--ink);
+}
+
+.board-handles {
+    position: absolute;
+    left: 0;
+    top: 0;
+}
+
+@media (hover: none) {
+    .board-handle {
+        opacity: 1;
+    }
+}
+
+/* small words next to the notes */
+.pane-folds .link,
+.pad-tools .link,
+.pad-next .link,
+.claim-line .link,
+.library-pane .doc-tools > summary,
+.library-pane .library-add-box > summary {
+    font-size: 12px;
+}
+
+/* the 8-bit clock of the quiet round */
+.quiet-clock {
+    display: inline-block;
+    vertical-align: middle;
+    padding: 2px 4px;
+    border: 1px solid var(--ink);
+    line-height: 0;
+}
+
+.pixel-clock rect {
+    fill: var(--ink);
+}
+
+.quiet-clock.is-ending {
+    animation: clock-blink 0.5s steps(1) 4;
+}
+
+@keyframes clock-blink {
+    50% { opacity: 0; }
+}
+
+.voices-round {
+    font-weight: bold;
+}
+
+.voices-round[hidden] {
+    display: none;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+}
+
+/* the menus and the claim form: small */
+.space-menu-panel .link,
+.space-menu-panel a,
+.space-menu-panel summary {
+    font-size: 13px;
+}
+
+.quiet-head .link {
+    font-size: 12px;
+}
+
+.claim-form {
+    margin: 0 0 6px;
+}
+
+.claim-form .claim-ask {
+    margin: 0 0 4px;
+    font-size: 12px;
+}
+
+.claim-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+}
+
+.claim-form .claim-row input {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 2px 6px;
+    font-size: 14px;
+}
+
+.space .claim-make {
+    width: auto;
+    flex: 0 0 auto;
+    padding: 3px 10px;
+    font-size: 12.5px;
+    text-transform: none;
+}
+
+.claim-other {
+    margin: 4px 0 0;
+    font-size: 12px;
+}
+
+.claim-other summary {
+    cursor: pointer;
+    color: var(--meta);
+}
+
+.claim-other .claim-row {
+    margin-top: 4px;
 }

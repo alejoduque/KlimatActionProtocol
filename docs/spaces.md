@@ -28,8 +28,17 @@ There are no accounts. Whoever has the link is in the group. Make one at
   on a phone), and the chat as a band under them. Drag a handle, or use the
   arrow keys on it, to change a size; double-click it to fold. "notes only" and
   "documents only" fold the other part. The sizes stay in that browser.
-- **Sessions.** One meeting at a time. Chat, files and notes go to the open
-  session. "history" is the log of what happened.
+- **Meetings (sessions).** One meeting at a time. Chat, files and notes go
+  to the open meeting. Nobody has to start one: when there is no open
+  meeting, the notes and the board are ready anyway, and the first person
+  who writes (or touches the board) starts a meeting with the date as its
+  title. "end the meeting" (in "more") closes it: its notes, files and
+  exports stay together, the claim stays, and the next meeting starts on a
+  clean page. "meeting" at the top shows earlier ones.
+- **The top line.** The name of the space, the meeting, and two menus:
+  "save" (notes as .md, meeting as .zip, PDF, everything as .zip, copy all
+  as text) and "more" (rename, the secret link, history, the claim on the
+  map, files, end the meeting, planned meetings, anarlog).
 - **Notes.** One text per session, edited by all at once: the claim of the
   session. Each document that someone adds to the open session (a file, a
   text, a link in the chat) gets a line `- [title](#doc-ID)` at the end; a
@@ -71,7 +80,8 @@ There are no accounts. Whoever has the link is in the group. Make one at
   - "raise my hand" asks for the word; the strip says who has the word and
     who is next, and each tile shows its place. "move on" gives the word to
     the next person.
-  - "quiet round": three minutes in which everyone writes alone, in a box
+  - "quiet round" (with a small 8-bit clock counting down from 3:00, also
+    in the people strip): three minutes in which everyone writes alone, in a box
     nobody else sees; at the end (or "show all now") everything is shown at
     once: typed lines become reasons, the rest goes to the notes. It gives
     room to people who need time to think, or do not like to interrupt.
@@ -95,7 +105,9 @@ There are no accounts. Whoever has the link is in the group. Make one at
   says what the arrow is, with the reason types of the claim map, in their
   lines; "line" draws a hairline by hand; "box" draws a frame; "text" writes
   words; "erase" takes away. "move" moves cards and the board; the wheel or
-  two fingers zoom; "fit" shows everything. Everyone sees the board at once,
+  two fingers zoom; "fit" shows everything. Every card and every
+  drawing has a small hand in its corner: drag the hand to move it, with
+  any tool. Everyone sees the board at once,
   like the notes, and it is saved with them. Undo takes back only your own
   changes.
 - **Documents.** Files, screenshots, PDFs, links, texts and meeting summaries,

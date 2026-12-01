@@ -1140,3 +1140,21 @@ msgid "%(count)s comment"
 msgid_plural "%(count)s comments"
 msgstr[0] "%(count)s Kommentar"
 msgstr[1] "%(count)s Kommentare"
+
+msgid "Copy this text:"
+msgstr "Kopiere diesen Text:"
+
+msgid "End this meeting for everyone? Its notes stay; the next meeting starts on a clean page."
+msgstr "Dieses Treffen für alle beenden? Seine Notizen bleiben; das nächste Treffen beginnt auf einer leeren Seite."
+
+msgid "write: a meeting starts by itself"
+msgstr "schreib: ein Treffen beginnt von selbst"
+
+msgid "drag"
+msgstr "ziehen"
+
+msgid "Drag me to move it."
+msgstr "Zieh mich, um es zu verschieben."
+
+msgid "%(minutes)s min %(seconds)s s left"
+msgstr "noch %(minutes)s min %(seconds)s s"

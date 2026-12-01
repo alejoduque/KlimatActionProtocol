@@ -39,6 +39,64 @@
         return node;
     }
 
+    // a tiny digital clock in 3 x 5 pixels: "2:41"
+    var DIGITS = {
+        "0": ["###", "#.#", "#.#", "#.#", "###"],
+        "1": [".#.", "##.", ".#.", ".#.", "###"],
+        "2": ["###", "..#", "###", "#..", "###"],
+        "3": ["###", "..#", "###", "..#", "###"],
+        "4": ["#.#", "#.#", "###", "..#", "..#"],
+        "5": ["###", "#..", "###", "..#", "###"],
+        "6": ["###", "#..", "###", "#.#", "###"],
+        "7": ["###", "..#", "..#", "..#", "..#"],
+        "8": ["###", "#.#", "###", "#.#", "###"],
+        "9": ["###", "#.#", "###", "..#", "###"],
+        ":": [".", "#", ".", "#", "."]
+    };
+    var PIXEL = 3, SVG = "http://www.w3.org/2000/svg";
+
+    function clockText(seconds) {
+        seconds = Math.max(0, Math.round(seconds));
+        return Math.floor(seconds / 60) + ":" + ("0" + seconds % 60).slice(-2);
+    }
+
+    function pixelClock(seconds) {
+        var text = clockText(seconds), x = 0, cells = [];
+        text.split("").forEach(function (character) {
+            var glyph = DIGITS[character];
+            glyph.forEach(function (row, y) {
+                for (var i = 0; i < row.length; i++) {
+                    if (row.charAt(i) === "#") {
+                        cells.push([x + i, y]);
+                    }
+                }
+            });
+            x += glyph[0].length + 1;
+        });
+        var width = x - 1, icon = document.createElementNS(SVG, "svg");
+        icon.setAttribute("viewBox", "0 0 " + width + " 5");
+        icon.setAttribute("width", width * PIXEL);
+        icon.setAttribute("height", 5 * PIXEL);
+        icon.setAttribute("class", "pixel-clock");
+        icon.setAttribute("aria-hidden", "true");
+        cells.forEach(function (cell) {
+            var rect = document.createElementNS(SVG, "rect");
+            rect.setAttribute("x", cell[0]);
+            rect.setAttribute("y", cell[1]);
+            rect.setAttribute("width", 1);
+            rect.setAttribute("height", 1);
+            icon.appendChild(rect);
+        });
+        return icon;
+    }
+
+    // "2 minutes 41 seconds left", for screen readers
+    function clockWords(seconds) {
+        var minutes = Math.floor(seconds / 60), rest = seconds % 60;
+        return interpolate(gettext("%(minutes)s min %(seconds)s s left"),
+                           {minutes: minutes, seconds: rest}, true);
+    }
+
     // who has a hand up, in order: the first ticket first, then the id
     function queueOrder(hands) {
         return Object.keys(hands).filter(function (id) {
@@ -209,7 +267,8 @@
             this.quietEnd = Date.now() + seconds * 1000;
             clearInterval(this.quietTimer);
             this.quietTimer = setInterval(function () {
-                if (Date.now() >= _this.quietEnd) {
+                // 0:00 blinks for two seconds, then all is shown
+                if (Date.now() >= _this.quietEnd + 2000) {
                     _this.endQuiet();
                 } else {
                     _this.renderQuiet();
@@ -254,17 +313,22 @@
             if (!this.round) {
                 box.hidden = true;
                 box.textContent = "";
+                if (this.stripRound) {
+                    this.stripRound.hidden = true;
+                }
                 return;
             }
-            var left = Math.max(0, Math.round((this.quietEnd - Date.now()) / 1000)),
-                clock = Math.floor(left / 60) + ":" + ("0" + left % 60).slice(-2);
+            var left = Math.max(0, Math.round((this.quietEnd - Date.now()) / 1000));
             if (fresh || !box.querySelector("textarea")) {
                 box.textContent = "";
                 box.hidden = false;
                 var head = el("p", "quiet-head");
                 head.appendChild(el("strong", null, "// " + gettext("quiet round") + " "));
-                this.clockEl = el("span", "quiet-clock", clock);
+                this.clockEl = el("span", "quiet-clock");
                 head.appendChild(this.clockEl);
+                this.clockWordsEl = el("span", "visually-hidden");
+                this.clockWordsEl.setAttribute("aria-live", "polite");
+                head.appendChild(this.clockWordsEl);
                 head.appendChild(document.createTextNode(" :: " + gettext("Everyone writes alone first. Nobody sees it until the end; then all is shown at once.") + " "));
                 var now = button("link", gettext("show all now"));
                 now.addEventListener("click", function () {
@@ -282,9 +346,31 @@
                 });
                 box.appendChild(area);
                 area.focus();
-            } else if (this.clockEl) {
-                this.clockEl.textContent = clock;
             }
+            this.showClock(left);
+        },
+
+        // the pixel clock in the box and in the people strip
+        showClock: function (left) {
+            var _this = this;
+            [this.clockEl, this.stripClock].forEach(function (place) {
+                if (place) {
+                    place.textContent = "";
+                    place.appendChild(pixelClock(left));
+                    place.setAttribute("title", clockText(left));
+                    place.classList.toggle("is-ending", left <= 0);
+                }
+            });
+            // a screen reader hears it once a minute, not every second
+            var minute = Math.ceil(left / 60);
+            if (this.clockWordsEl && minute !== this.saidMinute) {
+                this.saidMinute = minute;
+                this.clockWordsEl.textContent = clockWords(left);
+            }
+            if (this.stripRound) {
+                this.stripRound.hidden = false;
+            }
+            void _this;
         },
 
         // ------------------------------------------------------- showing
@@ -312,6 +398,12 @@
             });
             actions.appendChild(quiet);
             line.appendChild(actions);
+            this.stripRound = el("p", "voices-round");
+            this.stripRound.appendChild(document.createTextNode(gettext("quiet round") + " "));
+            this.stripClock = el("span", "quiet-clock");
+            this.stripRound.appendChild(this.stripClock);
+            this.stripRound.hidden = true;
+            line.appendChild(this.stripRound);
             this.heardEl = el("p", "voices-heard doc-meta");
             line.appendChild(this.heardEl);
             this.render();
@@ -386,5 +478,6 @@
     };
 
     Together.queueOrder = queueOrder;
+    Together.pixelClock = pixelClock;
     assembly.Together = Together;
 })(window.arguman = window.arguman || {});
