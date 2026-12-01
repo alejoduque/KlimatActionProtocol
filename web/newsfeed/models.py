@@ -227,6 +227,9 @@ def create_premise_entry(premise, **kwargs):
                       bcc=user_emails,
                       context={'premise': premise})
 
+    if premise.is_anonymous:
+        return  # the news feed is made of people's names
+
     Entry.objects.create(
         object_id=premise.id,
         news_type=premise.get_newsfeed_type(),

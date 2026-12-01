@@ -10,6 +10,7 @@ from markdown2 import markdown
 from django.contrib import messages
 from django.core.urlresolvers import reverse
 from django.utils import timezone, translation
+from django.db import models
 from django.db.models import Max, Sum
 from django.utils.timezone import now
 from django.http import HttpResponse, Http404
@@ -214,7 +215,7 @@ class ContentionJsonView(DetailView):
             "reportable_by_authenticated_user": self.user_can_report(
                 premise, user),
             "report_count": premise.reports.count(),
-            "user": {
+            "user": None if premise.is_anonymous else {
                 "id": premise.user.id,
                 "username": premise.user.username,
                 "absolute_url": reverse("auth_profile",
@@ -783,6 +784,12 @@ class PremiseEditView(LoginRequiredMixin, UpdateView):
         move_anchors(form.instance.children.all(), old_text,
                      form.instance.text)
         form.instance.argument.update_sibling_counts()
+        from premises import reasons
+        Premise.objects.filter(pk=form.instance.pk).update(
+            version=models.F("version") + 1)
+        reasons.snapshot(Premise.objects.get(pk=form.instance.pk), "edited",
+                         self.request.user)
+        reasons.bump(form.instance.argument)
         return response
 
     def get_context_data(self, **kwargs):
@@ -869,6 +876,8 @@ class PremiseSupportView(NextURLMixin, LoginRequiredMixin, View):
         supported_a_premise.send(sender=self, premise=premise,
                                  user=self.request.user)
         premise.argument.update_premise_weights()
+        from premises.reasons import bump
+        bump(premise.argument)
 
         if request.is_ajax():
             return HttpResponse(status=201)
@@ -888,6 +897,8 @@ class PremiseUnsupportView(PremiseSupportView):
         premise = self.get_premise()
         premise.supporters.remove(self.request.user)
         premise.argument.update_premise_weights()
+        from premises.reasons import bump
+        bump(premise.argument)
 
         if request.is_ajax():
             return HttpResponse(status=204)
@@ -912,9 +923,18 @@ class PremiseDeleteView(LoginRequiredMixin, View):
 
     def delete(self, request, *args, **kwargs):
         premise = self.get_premise()
+        from premises import reasons
+        if premise.published_children().exists():
+            # its answers would be lost: they stay, and so does it
+            messages.info(request, _("This reason has answers under it. "
+                                     "Remove them first, or move them."))
+            return redirect(self.get_contention())
+        reasons.first_revision(premise)
         premise.delete()
+        reasons.snapshot(premise, "removed", request.user)
         premise.update_sibling_counts()
         contention = self.get_contention()
+        reasons.bump(contention)
         if not contention.premises.exists():
             contention.is_published = False
             contention.save()
@@ -1011,7 +1031,14 @@ def display_name(user):
     return user.first_name or "guest-%s" % user.username[:4]
 
 
-def serialize_branch(premise):
+def serialize_branch(premise, viewer=None):
+    if premise.is_anonymous:
+        mine = viewer is not None and viewer.id == premise.user_id
+        author = {"id": premise.user_id if mine else None,
+                  "name": display_name(premise.user) if mine
+                  else _("someone"), "anonymous": True}
+    else:
+        author = {"id": premise.user_id, "name": display_name(premise.user)}
     return {
         "id": premise.id,
         "parent": premise.parent_id,
@@ -1020,8 +1047,8 @@ def serialize_branch(premise):
         "label": unicode(premise.get_premise_type_display()),
         "text": premise.text,
         "anchor": premise.anchor(),
-        "author": {"id": premise.user_id,
-                   "name": display_name(premise.user)},
+        "author": author,
+        "version": premise.version,
         "date": premise.date_creation.isoformat(),
         "weight": premise.weight,
         "has_tbt": bool(premise.tbt),
@@ -1043,7 +1070,7 @@ class LiveJSONView(DetailView):
         with_tbt = bool(self.request.GET.get("tbt"))
 
         def bundle(premise):
-            branch = serialize_branch(premise)
+            branch = serialize_branch(premise, self.request.user)
             if with_tbt:
                 branch["tbt"] = json.loads(premise.tbt) if premise.tbt else None
             return branch
@@ -1131,6 +1158,7 @@ class BranchCreationView(LoginRequiredMixin, View):
                             content_type="application/json")
 
     def post(self, request, slug):
+        from premises.reasons import ReasonError, create_reason
         contention = get_object_or_404(Contention, slug=slug)
         speak_language_of(request, contention)
 
@@ -1141,89 +1169,65 @@ class BranchCreationView(LoginRequiredMixin, View):
         if not isinstance(data, dict):
             return self.error("invalid JSON")
 
-        premise_type = data.get("premise_type")
-        if premise_type not in dict(PREMISE_TYPES):
-            return self.error("unknown premise type")
-
-        text = data.get("text")
-        if not isinstance(text, basestring) or not text.strip():
-            return self.error(_("text is required"))
-        text = text.strip()
-        if len(text) > MAX_PREMISE_CONTENT_LENGTH:
-            return self.error(_("text is too long"))
-
-        parent = None
-        if data.get("parent") is not None:
-            try:
-                parent = contention.published_premises(
-                    ignore_parent=True).get(pk=data["parent"])
-            except (Premise.DoesNotExist, ValueError, TypeError):
-                return self.error("unknown parent")
-
-        premise = Premise(argument=contention, parent=parent,
-                          premise_type=premise_type, text=text,
-                          user=request.user, is_approved=True,
-                          ip_address=get_ip_address(request))
-
-        anchor = data.get("anchor")
-        if anchor:
-            if not isinstance(anchor, dict):
-                return self.error("invalid anchor")
-            words = premise.anchor_source_text().split()
-            start, end = anchor.get("start"), anchor.get("end")
-            if not (isinstance(start, int) and isinstance(end, int) and
-                    0 <= start <= end < len(words)):
-                return self.error(_("anchor is out of range"))
-            if isinstance(anchor.get("text"), basestring):
-                span = find_anchor(words, start, end, anchor["text"])
-                if span is None:
-                    return self.error(_("the word is not in the text"))
-                start, end = span
-            premise.anchor_start = start
-            premise.anchor_end = end
-            premise.anchor_text = u" ".join(words[start:end + 1])[:255]
-        elif premise_type == SEMANTIC:
-            return self.error(_("a semantic challenge needs a word"))
-
-        recording = data.get("tbt")
-        if (isinstance(recording, list) and
-                len(recording) <= self.MAX_TBT_ENTRIES and
-                replay_tbt(recording) is not None and
-                replay_tbt(recording).strip() == text):
-            # keep the recording only when it really produces the text
-            premise.tbt = json.dumps(recording, separators=(",", ":"))
-
-        sources = data.get("sources")
-        if isinstance(sources, basestring) and sources.strip():
-            premise.sources = sources.strip()[:2000]
-
-        related = data.get("related_argument")
-        if related is not None:
-            try:
-                premise.related_argument = Contention.objects.get(pk=related)
-            except (Contention.DoesNotExist, ValueError, TypeError):
-                return self.error(_("unknown related claim"))
-
         name = data.get("name")
         if isinstance(name, basestring) and name.strip():
             request.user.first_name = name.strip()[:30]
             request.user.save(update_fields=["first_name"])
 
-        premise.save()
-        contention.update_sibling_counts()
-
-        if parent:
-            added_premise_for_premise.send(sender=self, premise=premise)
-        else:
-            added_premise_for_contention.send(sender=self, premise=premise)
-
-        contention.date_modification = timezone.now()
-        contention.update_premise_weights()
-        contention.save()
-
-        premise = Premise.objects.select_related("user").get(pk=premise.pk)
-        return HttpResponse(json.dumps(serialize_branch(premise)),
+        try:
+            premise = create_reason(contention, request.user, data,
+                                    get_ip_address(request))
+        except ReasonError as error:
+            return HttpResponse(json.dumps({"error": error.message}),
+                                status=error.status,
+                                content_type="application/json")
+        return HttpResponse(json.dumps(serialize_branch(premise,
+                                                        request.user)),
                             status=201, content_type="application/json")
+
+
+class OutlineView(View):
+    """
+    The claim and all its reasons in the order of the notes, with comments,
+    signals and proposals. ?rev=N answers {"same": true} when nothing
+    changed after N.
+    """
+
+    def get(self, request, slug):
+        from premises.outline import outline
+        from premises.reasons import settle_proposals
+        contention = get_object_or_404(Contention, slug=slug)
+        speak_language_of(request, contention)
+        settle_proposals(contention)
+        contention = Contention.objects.get(pk=contention.pk)
+        if request.GET.get("rev") == str(contention.revision):
+            payload = {"same": True, "revision": contention.revision}
+        else:
+            payload = outline(contention, request.user)
+        response = HttpResponse(json.dumps(payload),
+                                content_type="application/json")
+        response["Cache-Control"] = "no-store"
+        return response
+
+
+class ReasonActionView(LoginRequiredMixin, View):
+    """The actions of premises/actions.py, from the claim map."""
+
+    def post(self, request, slug, action, pk=None):
+        from premises.actions import ACTIONS, act
+        if action not in ACTIONS:
+            raise Http404
+        contention = get_object_or_404(Contention, slug=slug)
+        speak_language_of(request, contention)
+        status, payload, _premise = act(
+            request, contention, action, int(pk) if pk else None)
+        return HttpResponse(json.dumps(payload), status=status,
+                            content_type="application/json")
+
+    def get(self, request, slug, action, pk=None):
+        if action != "history":
+            raise Http404
+        return self.post(request, slug, action, pk)
 
 
 def common_ends(old, new):
@@ -1308,11 +1312,16 @@ class PremiseTextView(LoginRequiredMixin, View):
 
         old_text = premise.text or u""
         if text != old_text:
+            from premises import reasons
+            reasons.first_revision(premise)
             premise.text = text
             premise.tbt = self.add_correction(premise.tbt, data.get("tbt"),
                                               text)
+            premise.version += 1
             premise.save()
             move_anchors(premise.children.all(), old_text, text)
+            reasons.snapshot(premise, "edited", request.user)
+            reasons.bump(premise.argument)
 
         premise = Premise.objects.select_related("user").get(pk=premise.pk)
         return HttpResponse(json.dumps(serialize_branch(premise)),

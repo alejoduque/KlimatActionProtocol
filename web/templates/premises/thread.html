@@ -6,9 +6,13 @@
     <div class="thread-user">
         
         
+        {% if premise.is_anonymous %}
+        <span class="username">{% trans "someone" %}</span>
+        {% else %}
         <a class="username" href="{% url "auth_profile" premise.user.username %}">
             {{ premise.user.username }}
         </a>
+        {% endif %}
 
         <p class="time-ago">
             <time datetime="{{ premise.date_creation }}">

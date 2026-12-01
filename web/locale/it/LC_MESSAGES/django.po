@@ -1911,3 +1911,45 @@ msgstr "solo programmare (.ics)"
 
 msgid "close"
 msgstr "chiudi"
+
+msgid "A reason cannot go under itself."
+msgstr "Una ragione non può andare sotto sé stessa."
+
+msgid "Nothing changed."
+msgstr "Non è cambiato nulla."
+
+msgid "Someone changed this reason meanwhile. Look at it again."
+msgstr "Qualcuno ha cambiato questa ragione nel frattempo. Guardala di nuovo."
+
+msgid "This reason has answers under it. Remove them first, or move them."
+msgstr "Questa ragione ha delle risposte sotto. Toglile prima, o spostale."
+
+msgid "Only the author or a keeper can do this."
+msgstr "Solo chi l'ha scritta o chi custodisce lo spazio può farlo."
+
+msgid "Only the author or a keeper can decide."
+msgstr "Solo chi l'ha scritta o chi custodisce lo spazio può decidere."
+
+msgid "This proposal was already decided."
+msgstr "Questa proposta è già stata decisa."
+
+msgid "Only who made the proposal can take it back."
+msgstr "Solo chi ha fatto la proposta può ritirarla."
+
+msgid "Write the comment first."
+msgstr "Prima scrivi il commento."
+
+msgid "The comment is too long."
+msgstr "Il commento è troppo lungo."
+
+msgid "Only who wrote it or a keeper can remove it."
+msgstr "Solo chi l'ha scritto o chi custodisce lo spazio può toglierlo."
+
+msgid "This reason was removed."
+msgstr "Questa ragione è stata tolta."
+
+msgid "Someone proposes a change to your reason in"
+msgstr "Qualcuno propone una modifica alla tua ragione in"
+
+msgid "You can take it or decline it there."
+msgstr "Lì puoi accettarla o rifiutarla."

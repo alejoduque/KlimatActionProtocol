@@ -80,6 +80,13 @@ PREMISE_HELP = {
 # premises that strengthen or weaken their parent; the rest (however, in
 # other words, what do we mean by, what if) open the argument without
 # scoring it.
+# the gap between the positions of two siblings; a reason placed between
+# two others takes the middle (premises/reasons.py renumbers when it is small)
+POSITION_STEP = 1024.0
+
+# how a reason written without a name shows its author
+ANONYMOUS_USER = {"id": None, "username": "", "name": "", "anonymous": True}
+
 SUPPORTING_TYPES = (SUPPORT, CONTINUATION)
 OPPOSING_TYPES = (OBJECTION, OPPOSITION)
 
@@ -140,6 +147,9 @@ class Contention(DeletePreventionMixin, models.Model):
                                            related_name="contentions_related")
 
     score = models.FloatField(blank=True, null=True)
+    # goes up by one with every change of the reasons (premises/reasons.py):
+    # a page that has revision N asks only "anything after N?"
+    revision = models.IntegerField(default=0)
     objects = LanguageManager()
 
     class Meta:
@@ -280,6 +290,13 @@ class Contention(DeletePreventionMixin, models.Model):
         if not kwargs.pop('skip_date_update', False):
             self.date_modification = datetime.now()
 
+        if self.pk and not kwargs.get('update_fields') and \
+                Contention.objects.filter(pk=self.pk).exists():
+            # revision only goes up in the database (premises/reasons.py
+            # bump); a copy of the claim read before never sets it back
+            kwargs['update_fields'] = [
+                field.name for field in self._meta.concrete_fields
+                if field.name not in ('id', 'revision')]
         return super(Contention, self).save(*args, **kwargs)
 
     def published_premises(self, parent=None, ignore_parent=False):
@@ -308,7 +325,7 @@ class Contention(DeletePreventionMixin, models.Model):
     def last_user(self):
         try:
             # add date_creation
-            premise = self.premises.order_by("-pk")[0]
+            premise = self.premises.filter(is_anonymous=False).order_by("-pk")[0]
         except IndexError:
             user = self.user
         else:
@@ -356,7 +373,8 @@ class Contention(DeletePreventionMixin, models.Model):
         # avoid circular import
 
         return Profile.objects.filter(
-            id__in=self.premises.values_list("user_id", flat=True)
+            id__in=self.premises.filter(is_anonymous=False)
+            .values_list("user_id", flat=True)
         )
 
     def extract_nouns(self):
@@ -539,11 +557,24 @@ class Premise(DeletePreventionMixin, models.Model):
     # Time Based Text recording of how the premise was typed:
     # JSON list of [delay_ms, position, delete_count, inserted_text]
     tbt = models.TextField(null=True, blank=True)
+    # the place among its siblings, in the notes of a space (the claim map
+    # orders by weight); set on the first save, after the last sibling
+    position = models.FloatField(null=True, blank=True)
+    # goes up by one with every change: an edit made on an older version
+    # is refused (premises/reasons.py)
+    version = models.IntegerField(default=0)
+    # written without a name: the page says "someone"; who wrote it is
+    # kept for that person, the keepers and the staff (to stop abuse)
+    is_anonymous = models.BooleanField(default=False)
 
     objects = DeletePreventionManager()
 
     def __unicode__(self):
         return smart_unicode(self.text)
+
+    def public_user(self):
+        """The author, or None when the reason was written without a name."""
+        return None if self.is_anonymous else self.user
 
     def is_collapsed(self):
         return self.report_count > 3
@@ -576,7 +607,10 @@ class Premise(DeletePreventionMixin, models.Model):
             'children': children,
             'supported_by_authenticated_user': supported,
             'supporter_count': self.supporter_count,
-            'user': self.user.serialize(),
+            'user': ANONYMOUS_USER if self.is_anonymous else self.user.serialize(),
+            'is_anonymous': self.is_anonymous,
+            'mine': (authenticated_user is not None and
+                     authenticated_user.id == self.user_id),
             'premise_type': self.premise_type,
             'premise_type_label': self.get_premise_type_display(),
             'premise_class': self.premise_class(),
@@ -692,7 +726,7 @@ class Premise(DeletePreventionMixin, models.Model):
 
     def get_actor(self):
         # Encapsulated for newsfeed app.
-        return self.user
+        return None if self.is_anonymous else self.user
 
     def get_newsfeed_type(self):
         return NEWS_TYPE_PREMISE
@@ -731,6 +765,12 @@ class Premise(DeletePreventionMixin, models.Model):
 
     def save(self, *args, **kwargs):
         # self.save_karma_tree()
+        if self.position is None and self.argument_id:
+            last = (Premise.objects.filter(argument_id=self.argument_id,
+                                           parent_id=self.parent_id)
+                    .exclude(pk=self.pk)
+                    .aggregate(models.Max("position"))["position__max"])
+            self.position = (last or 0) + POSITION_STEP
         return super(Premise, self).save(*args, **kwargs)
 
     because = curry(children_by_premise_type, premise_type=SUPPORT)
@@ -802,3 +842,111 @@ class Report(models.Model):
             "premise": self.premise.get_newsfeed_bundle(),
             "contention": self.contention.get_newsfeed_bundle()
         }
+
+
+# ------------------------------------------------- history, proposals, voices
+
+REVISION_KINDS = (
+    ("created", "created"), ("edited", "edited"), ("moved", "moved"),
+    ("typed", "typed"), ("accepted", "accepted"), ("removed", "removed"),
+    ("restored", "restored"),
+)
+
+
+class PremiseRevision(models.Model):
+    """What a reason was after each change; only added to."""
+    premise = models.ForeignKey(Premise, related_name="revisions")
+    version = models.IntegerField()
+    kind = models.CharField(max_length=12, choices=REVISION_KINDS)
+    text = models.TextField(blank=True, default="")
+    premise_type = models.IntegerField()
+    parent = models.ForeignKey(Premise, null=True, blank=True,
+                               on_delete=models.SET_NULL, related_name="+")
+    position = models.FloatField(null=True, blank=True)
+    sources = models.TextField(blank=True, default="")
+    by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                           on_delete=models.SET_NULL, related_name="+")
+    by_anonymous = models.BooleanField(default=False)
+    proposal = models.ForeignKey("Proposal", null=True, blank=True,
+                                 on_delete=models.SET_NULL, related_name="+")
+    created = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["-id"]
+
+
+PROPOSAL_PENDING, PROPOSAL_ACCEPTED, PROPOSAL_DECLINED, PROPOSAL_WITHDRAWN = (
+    "pending", "accepted", "declined", "withdrawn")
+PROPOSAL_STATUSES = [(status, status) for status in (
+    PROPOSAL_PENDING, PROPOSAL_ACCEPTED, PROPOSAL_DECLINED,
+    PROPOSAL_WITHDRAWN)]
+PROPOSAL_KINDS = [(kind, kind) for kind in ("edit", "move", "remove")]
+
+
+class Proposal(models.Model):
+    """
+    A change of a reason by someone who is not its author: it waits for the
+    author or a keeper; a proposal with auto=True is taken after a quiet
+    time without objection (premises/reasons.py settle_proposals).
+    """
+    premise = models.ForeignKey(Premise, related_name="proposals")
+    base_version = models.IntegerField()
+    kind = models.CharField(max_length=8, choices=PROPOSAL_KINDS,
+                            default="edit")
+    text = models.TextField(null=True, blank=True)
+    premise_type = models.IntegerField(null=True, blank=True)
+    parent = models.ForeignKey(Premise, null=True, blank=True,
+                               on_delete=models.SET_NULL, related_name="+")
+    move_parent = models.BooleanField(default=False)
+    sources = models.TextField(null=True, blank=True)
+    by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="proposals")
+    is_anonymous = models.BooleanField(default=False)
+    status = models.CharField(max_length=10, choices=PROPOSAL_STATUSES,
+                              default=PROPOSAL_PENDING)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True,
+                                   blank=True, on_delete=models.SET_NULL,
+                                   related_name="+")
+    decided_at = models.DateTimeField(null=True, blank=True)
+    auto = models.BooleanField(default=False)
+    due_at = models.DateTimeField(null=True, blank=True)
+    objectors = models.ManyToManyField(settings.AUTH_USER_MODEL,
+                                       related_name="+", blank=True)
+    created = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        ordering = ["id"]
+
+
+class Comment(DeletePreventionMixin, models.Model):
+    """A short comment on a reason. It does not count in the weight."""
+    premise = models.ForeignKey(Premise, related_name="comments")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL,
+                             related_name="premise_comments")
+    text = models.TextField()
+    is_anonymous = models.BooleanField(default=False)
+    created = models.DateTimeField(default=timezone.now)
+
+    objects = DeletePreventionManager()
+
+    class Meta:
+        ordering = ["id"]
+
+
+SIGNAL_AGREE, SIGNAL_UNSURE, SIGNAL_OBJECT = 0, 1, 2
+SIGNAL_KINDS = ((SIGNAL_AGREE, "agree"), (SIGNAL_UNSURE, "unsure"),
+                (SIGNAL_OBJECT, "object"))
+SIGNAL_NAMES = dict(SIGNAL_KINDS)
+
+
+class PremiseSignal(models.Model):
+    """
+    "I agree", "I am not sure", "I object", once per person and reason.
+    Only the counts leave the server; they do not change the weight.
+    """
+    premise = models.ForeignKey(Premise, related_name="signals")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="+")
+    kind = models.IntegerField(choices=SIGNAL_KINDS)
+    updated = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        unique_together = (("premise", "user"),)

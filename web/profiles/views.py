@@ -257,7 +257,8 @@ class ProfilePremisesView(BaseProfileDetailView, PaginationMixin):
         premises = Premise.objects.filter(user=user).order_by("-date_creation")
 
         if user != self.request.user:
-            premises = premises.filter(is_approved=True)
+            # reasons written without a name are not on the profile
+            premises = premises.filter(is_approved=True, is_anonymous=False)
 
         if paginate:
             premises = premises[self.get_offset():self.get_limit()]

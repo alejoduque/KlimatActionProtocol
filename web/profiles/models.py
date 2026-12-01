@@ -79,6 +79,7 @@ NOTIFICATION_ADDED_PREMISE_FOR_PREMISE = 1
 NOTIFICATION_REPORTED_AS_FALLACY = 2
 NOTIFICATION_FOLLOWED_A_PROFILE = 3
 NOTIFICATION_SUPPORTED_A_PREMISE = 4
+NOTIFICATION_PROPOSAL_FOR_PREMISE = 5
 
 NOTIFICATION_TYPES = (
     (NOTIFICATION_ADDED_PREMISE_FOR_CONTENTION,
@@ -91,6 +92,8 @@ NOTIFICATION_TYPES = (
      "followed"),
     (NOTIFICATION_SUPPORTED_A_PREMISE,
      "supported-a-premise"),
+    (NOTIFICATION_PROPOSAL_FOR_PREMISE,
+     "proposal-for-premise"),
 )
 
 
@@ -116,6 +119,7 @@ class Notification(models.Model):
             NOTIFICATION_REPORTED_AS_FALLACY: Report,
             NOTIFICATION_FOLLOWED_A_PROFILE: Profile,
             NOTIFICATION_SUPPORTED_A_PREMISE: Premise,
+            NOTIFICATION_PROPOSAL_FOR_PREMISE: Premise,
         }.get(self.notification_type)
 
         try:
@@ -148,7 +152,7 @@ def create_fallacy_notification(sender, report, *args, **kwargs):
 def create_premise_answer_notification(sender, premise, *args, **kwargs):
     if premise.user != premise.parent.user:
         Notification.objects.create(
-            sender=premise.user,
+            sender=premise.public_user(),
             recipient=premise.parent.user,
             notification_type=NOTIFICATION_ADDED_PREMISE_FOR_PREMISE,
             target_object_id=premise.id
@@ -169,7 +173,7 @@ def create_premise_support_notification(premise, user, *args, **kwargs):
 def create_contention_contribution_notification(sender, premise, *args, **kwargs):
     if premise.user != premise.argument.user:
         Notification.objects.create(
-            sender=premise.user,
+            sender=premise.public_user(),
             recipient=premise.argument.user,
             notification_type=NOTIFICATION_ADDED_PREMISE_FOR_CONTENTION,
             target_object_id=premise.id

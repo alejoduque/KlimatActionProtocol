@@ -1,5 +1,5 @@
 <div style="padding: 10px; border-radius: 5px;">
-{{ premise.user }} added a new <b>{{ premise.get_premise_type_display }}</b>:
+{% if premise.is_anonymous %}Someone{% else %}{{ premise.user }}{% endif %} added a new <b>{{ premise.get_premise_type_display }}</b>:
 </div>
 
 <div style="padding: 10px; background: #FFF8B2; border-radius: 5px;">

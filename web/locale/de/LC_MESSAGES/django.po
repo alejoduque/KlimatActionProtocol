@@ -1918,3 +1918,45 @@ msgstr "nur planen (.ics)"
 
 msgid "close"
 msgstr "schließen"
+
+msgid "A reason cannot go under itself."
+msgstr "Ein Grund kann nicht unter sich selbst stehen."
+
+msgid "Nothing changed."
+msgstr "Nichts hat sich geändert."
+
+msgid "Someone changed this reason meanwhile. Look at it again."
+msgstr "Jemand hat diesen Grund inzwischen geändert. Sieh ihn dir noch einmal an."
+
+msgid "This reason has answers under it. Remove them first, or move them."
+msgstr "Unter diesem Grund stehen Antworten. Entferne sie zuerst, oder verschiebe sie."
+
+msgid "Only the author or a keeper can do this."
+msgstr "Nur wer ihn geschrieben hat oder den Raum bewahrt, kann das tun."
+
+msgid "Only the author or a keeper can decide."
+msgstr "Nur wer ihn geschrieben hat oder den Raum bewahrt, kann entscheiden."
+
+msgid "This proposal was already decided."
+msgstr "Über diesen Vorschlag wurde schon entschieden."
+
+msgid "Only who made the proposal can take it back."
+msgstr "Nur wer den Vorschlag gemacht hat, kann ihn zurückziehen."
+
+msgid "Write the comment first."
+msgstr "Schreibe zuerst den Kommentar."
+
+msgid "The comment is too long."
+msgstr "Der Kommentar ist zu lang."
+
+msgid "Only who wrote it or a keeper can remove it."
+msgstr "Nur wer ihn geschrieben hat oder den Raum bewahrt, kann ihn entfernen."
+
+msgid "This reason was removed."
+msgstr "Dieser Grund wurde entfernt."
+
+msgid "Someone proposes a change to your reason in"
+msgstr "Jemand schlägt eine Änderung deines Grundes vor in"
+
+msgid "You can take it or decline it there."
+msgstr "Dort kannst du ihn annehmen oder ablehnen."

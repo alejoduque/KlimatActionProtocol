@@ -584,3 +584,229 @@ class ItalianAndGermanTest(TestCase):
             response = self.get("/")
             self.assertContains(response, words)
             self.assertContains(response, "https://juliesbicycle.org/")
+
+
+@override_settings(PREVENT_LANGUAGE_REDIRECTION=True)
+class ReasonsTest(TestCase):
+    """Reasons as data: order, versions, proposals, comments, signals."""
+    host = "klap.example.org"
+
+    def setUp(self):
+        from premises import reasons
+        self.reasons = reasons
+        self.owner = Profile.objects.create(username="owner")
+        self.ana = Profile.objects.create(username="ana", first_name="Ana")
+        self.ben = Profile.objects.create(username="ben", first_name="Ben")
+        for user in (self.owner, self.ana, self.ben):
+            user.set_password("secret")
+            user.save()
+        self.contention = Contention.objects.create(
+            title=u"Rivers are persons", user=self.owner, language="en",
+            is_published=True)
+
+    def login(self, user):
+        self.client.logout()
+        self.client.login(username=user.username, password="secret")
+
+    def act(self, action, pk=None, **data):
+        args = [self.contention.slug, action] + ([pk] if pk else [])
+        name = "reason_action_on" if pk else "reason_action"
+        response = self.client.post(reverse(name, args=args), json.dumps(data),
+                                    content_type="application/json",
+                                    HTTP_HOST=self.host)
+        return response.status_code, json.loads(response.content)
+
+    def outline(self, **params):
+        response = self.client.get(
+            reverse("contention_outline", args=[self.contention.slug]),
+            params, HTTP_HOST=self.host)
+        return json.loads(response.content)
+
+    def create(self, user, text, **data):
+        data.setdefault("premise_type", SUPPORT)
+        data["text"] = text
+        return self.reasons.create_reason(self.contention, user, data)
+
+    def test_new_reasons_go_last_after_or_first(self):
+        a = self.create(self.ana, u"a")
+        b = self.create(self.ana, u"b")
+        c = self.create(self.ana, u"c", after=a.pk)
+        d = self.create(self.ana, u"d", first=True)
+        texts = [r["text"] for r in self.outline()["reasons"]]
+        self.assertEqual(texts, [u"d", u"a", u"c", u"b"])
+        self.assertTrue(a.position < c.position < b.position)
+
+    def test_many_inserts_between_two_renumber(self):
+        a = self.create(self.ana, u"a")
+        self.create(self.ana, u"z")
+        for n in range(60):
+            self.create(self.ana, u"x%d" % n, after=a.pk)
+        texts = [r["text"] for r in self.outline()["reasons"]]
+        self.assertEqual(texts[0], u"a")
+        self.assertEqual(texts[-1], u"z")
+        self.assertEqual(texts[1], u"x59")
+
+    def test_outline_is_depth_first_with_depth(self):
+        a = self.create(self.ana, u"a")
+        self.create(self.ben, u"a1", parent=a.pk, premise_type=OBJECTION)
+        self.create(self.ana, u"b")
+        reasons = self.outline()["reasons"]
+        self.assertEqual([(r["text"], r["depth"]) for r in reasons],
+                         [(u"a", 0), (u"a1", 1), (u"b", 0)])
+        self.assertEqual(reasons[1]["class"], "but")
+
+    def test_author_changes_directly_and_old_versions_are_refused(self):
+        a = self.create(self.ana, u"rivers carry life")
+        self.login(self.ana)
+        status, data = self.act("change", a.pk, text=u"rivers carry all life",
+                                version=0)
+        self.assertEqual((status, data["done"]), (200, "applied"))
+        self.assertEqual(Premise.objects.get(pk=a.pk).version, 1)
+        status, data = self.act("change", a.pk, text=u"x", version=0)
+        self.assertEqual(status, 409)
+        kinds = list(Premise.objects.get(pk=a.pk).revisions
+                     .values_list("kind", flat=True))
+        self.assertEqual(kinds, ["edited", "created"])
+
+    def test_someone_else_makes_a_proposal_the_author_takes_it(self):
+        a = self.create(self.ana, u"rivers carry life")
+        self.login(self.ben)
+        status, data = self.act("change", a.pk, text=u"rivers carry soil",
+                                version=0)
+        self.assertEqual(data["done"], "proposed")
+        self.assertEqual(Premise.objects.get(pk=a.pk).text,
+                         u"rivers carry life")
+        proposal = data["proposal"]["id"]
+        # ben cannot decide; ana can
+        self.assertEqual(self.act("decide", proposal, accept=True)[0], 403)
+        self.login(self.ana)
+        status, data = self.act("decide", proposal, accept=True)
+        self.assertEqual(status, 200)
+        self.assertEqual(Premise.objects.get(pk=a.pk).text,
+                         u"rivers carry soil")
+        self.assertEqual(self.act("decide", proposal, accept=True)[0], 409)
+
+    def test_quiet_time_takes_space_proposals_unless_someone_objects(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from premises.models import Proposal
+        a = self.create(self.ana, u"one")
+        b = self.create(self.ana, u"two")
+        c = self.create(self.ana, u"three")
+        p1 = self.reasons.edit_reason(a, self.ben, {"text": u"ONE",
+                                                    "version": 0},
+                                      auto=True)[1]
+        p2 = self.reasons.edit_reason(b, self.ben, {"text": u"TWO",
+                                                    "version": 0},
+                                      auto=True)[1]
+        p3 = self.reasons.edit_reason(c, self.ben, {"text": u"THREE",
+                                                    "version": 0})[1]
+        self.reasons.object_to(p2, self.owner)
+        Proposal.objects.update(due_at=timezone.now() - timedelta(minutes=1))
+        self.reasons.settle_proposals(self.contention)
+        self.assertEqual(Premise.objects.get(pk=a.pk).text, u"ONE")
+        self.assertEqual(Premise.objects.get(pk=b.pk).text, u"two")
+        self.assertEqual(Premise.objects.get(pk=c.pk).text, u"three")
+        self.assertEqual(Proposal.objects.get(pk=p3.pk).status, "pending")
+
+    def test_a_proposal_on_an_older_text_is_never_taken_by_itself(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from premises.models import Proposal
+        a = self.create(self.ana, u"one")
+        self.reasons.edit_reason(a, self.ben, {"text": u"ONE", "version": 0},
+                                 auto=True)
+        self.reasons.edit_reason(a, self.ana, {"text": u"one!", "version": 0})
+        Proposal.objects.update(due_at=timezone.now() - timedelta(minutes=1))
+        self.reasons.settle_proposals(self.contention)
+        self.assertEqual(Premise.objects.get(pk=a.pk).text, u"one!")
+
+    def test_owner_of_the_claim_keeps_it(self):
+        a = self.create(self.ana, u"one")
+        self.login(self.owner)
+        status, data = self.act("change", a.pk, text=u"one.", version=0)
+        self.assertEqual(data["done"], "applied")
+
+    def test_a_reason_with_answers_is_not_removed(self):
+        a = self.create(self.ana, u"one")
+        self.create(self.ben, u"under", parent=a.pk)
+        self.login(self.ana)
+        status, data = self.act("remove", a.pk, version=0)
+        self.assertEqual(status, 400)
+        self.assertTrue(Premise.objects.get(pk=a.pk).is_approved)
+
+    def test_remove_and_bring_back_from_history(self):
+        a = self.create(self.ana, u"one")
+        self.login(self.ana)
+        self.assertEqual(self.act("remove", a.pk, version=0)[1]["removed"],
+                         a.pk)
+        self.assertEqual(self.outline()["reasons"], [])
+        history = json.loads(self.client.get(
+            reverse("reason_action_on", args=[self.contention.slug,
+                                              "history", a.pk]),
+            HTTP_HOST=self.host).content)["history"]
+        created = [row for row in history if row["kind"] == "created"][0]
+        status, data = self.act("restore", a.pk, revision=created["id"])
+        self.assertEqual(status, 200)
+        self.assertEqual([r["text"] for r in self.outline()["reasons"]],
+                         [u"one"])
+
+    def test_comments_and_signals(self):
+        a = self.create(self.ana, u"one")
+        self.login(self.ben)
+        self.act("comment", a.pk, text=u"why?", anonymous=True)
+        self.act("signal", a.pk, kind="unsure")
+        self.login(self.owner)
+        self.act("signal", a.pk, kind="agree")
+        self.act("signal", a.pk, kind="object")  # changes, not adds
+        reason = self.outline()["reasons"][0]
+        self.assertEqual(reason["signals"],
+                         {"agree": 0, "unsure": 1, "object": 1,
+                          "mine": "object"})
+        self.assertEqual(reason["comments"][0]["author"]["name"], u"Ben")
+        self.login(self.ana)  # not a keeper: "someone"
+        comment = self.outline()["reasons"][0]["comments"][0]
+        self.assertEqual(comment["author"]["name"], u"someone")
+        self.assertIsNone(comment["author"]["id"])
+        # the signals do not touch the supporters or the weight
+        self.assertEqual(Premise.objects.get(pk=a.pk).supporters.count(), 0)
+        # only the writer or a keeper removes a comment
+        self.login(self.ana)
+        self.assertEqual(self.act("uncomment", comment["id"])[0], 403)
+        self.login(self.owner)
+        self.assertEqual(self.act("uncomment", comment["id"])[0], 200)
+
+    def test_anonymous_reason_shows_someone_except_to_its_author(self):
+        self.login(self.ana)
+        response = self.client.post(
+            reverse("contention_branch", args=[self.contention.slug]),
+            json.dumps({"premise_type": SUPPORT, "text": u"hidden",
+                        "anonymous": True}),
+            content_type="application/json", HTTP_HOST=self.host)
+        self.assertEqual(json.loads(response.content)["author"]["id"],
+                         self.ana.pk)
+        self.assertTrue(Premise.objects.get(text=u"hidden").is_anonymous)
+        self.login(self.ben)
+        reason = self.outline()["reasons"][0]
+        self.assertEqual(reason["author"]["name"], u"someone")
+        live = json.loads(self.client.get(
+            reverse("contention_live_json", args=[self.contention.slug]),
+            HTTP_HOST=self.host).content)
+        self.assertNotIn(u"Ana", json.dumps(live["premises"]))
+        tree = self.client.get(
+            reverse("contention_detail", args=[self.contention.slug]),
+            {"partial": "tree"}, HTTP_HOST=self.host).content
+        self.assertNotIn("/ana", tree)
+        profile = self.client.get(reverse("auth_profile", args=["ana"]),
+                                  HTTP_HOST=self.host).content
+        self.assertNotIn("hidden", profile)
+        self.login(self.owner)  # a keeper sees the name
+        self.assertEqual(self.outline()["reasons"][0]["author"]["name"],
+                         u"Ana")
+
+    def test_revision_answers_same(self):
+        self.create(self.ana, u"one")
+        revision = self.outline()["claim"]["revision"]
+        self.assertTrue(self.outline(rev=revision)["same"])
+        self.create(self.ana, u"two")
+        self.assertNotIn("same", self.outline(rev=revision))

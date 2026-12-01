@@ -1,4 +1,4 @@
-{{ premise.user }} added a new {{ premise.get_premise_type_display }}
+{% if premise.is_anonymous %}Someone{% else %}{{ premise.user }}{% endif %} added a new {{ premise.get_premise_type_display }}
 
 {{ premise.argument.get_full_url }}#{{ premise.pk }}
 
