@@ -87,6 +87,15 @@ There are no accounts. Whoever has the link is in the group. Make one at
   Google Calendar (Other calendars, +, From URL); Google reads it only every
   few hours. The feed and the events carry the secret link. From one hour
   before, "start it now" makes the meeting the session.
+- **A date from the notes or the board.** "date …" (after the buttons above
+  the notes, and "+ date" on the board) plans a meeting with a title (the
+  selected words, or the chosen card), a day, a time and a length. "plan and
+  open Google Calendar" opens Google Calendar in the same browser, with the
+  meeting filled in: it is saved there with the Google account that is
+  signed in on that computer. KLAP has no Google login and sees nothing of
+  it. "plan only (.ics)" gives a file for any other calendar. The meeting
+  also gets a line in the notes ("meeting: 2027-01-15 18:30 ...") and, from
+  the board, a card.
 
 ## A group that keeps spaces (ParaNarra)
 

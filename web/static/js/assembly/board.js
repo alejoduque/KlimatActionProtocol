@@ -275,6 +275,8 @@
               function () { _this.addNoteCard(); }],
              ["+ " + gettext("documents"), gettext("Put the documents of this session on the board."),
               function () { _this.addSessionDocs(); }],
+             ["+ " + gettext("date"), gettext("Plan a meeting from the board: it goes on a card, in the notes, and in a calendar."),
+              function () { _this.planDate(); }],
              [gettext("undo"), gettext("Take back your last change on the board. (Ctrl+Z)"),
               function () { _this.undo && _this.undo.undo(); }],
              [gettext("redo"), gettext("Do it again. (Ctrl+Shift+Z)"),
@@ -1101,14 +1103,32 @@
             });
         },
 
-        addNoteCard: function () {
+        // a date: the words of the chosen card are its title
+        planDate: function () {
+            var card = this.selected && this.selected.type === "card" && this.cards &&
+                       this.cards.get(this.selected.id), title = "";
+            if (card) {
+                var item = card.kind === "doc" && this.options.item(card.item);
+                title = card.kind === "doc" ? (item ? item.title : card.title) : card.text;
+            }
+            if (this.options.planDate) {
+                this.options.planDate(title || "");
+            }
+        },
+
+        addNoteCard: function (given) {
             if (!this.cards) {
                 return;
             }
-            var text = (this.options.selectedNotes() || "").trim().slice(0, 1000),
+            var text = (typeof given === "string" ? given
+                        : this.options.selectedNotes() || "").trim().slice(0, 1000),
                 at = this.centre(), id = newId();
             if (text) {
-                this.setCard(id, {kind: "note", text: text, from: "notes", x: round(at.x), y: round(at.y)});
+                var card = {kind: "note", text: text, x: round(at.x), y: round(at.y)};
+                if (typeof given !== "string") {
+                    card.from = "notes";
+                }
+                this.setCard(id, card);
                 this.select({type: "card", id: id});
             } else {
                 this.setCard(id, {kind: "note", text: "", x: round(at.x), y: round(at.y)});

@@ -894,3 +894,27 @@ msgstr "le parole; Ctrl+Invio o un clic fuori le tiene, Esc annulla"
 
 msgid "a few words"
 msgstr "qualche parola"
+
+msgid "meeting"
+msgstr "riunione"
+
+msgid "The meeting needs a title."
+msgstr "La riunione ha bisogno di un titolo."
+
+msgid "Planned. Google Calendar is open in a new tab: save the meeting there."
+msgstr "Programmata. Google Calendar è aperto in una nuova scheda: salva lì la riunione."
+
+msgid "Planned. Put it in your calendar:"
+msgstr "Programmata. Mettila nel tuo calendario:"
+
+msgid "file for other calendars (.ics)"
+msgstr "file per altri calendari (.ics)"
+
+msgid "date"
+msgstr "data"
+
+msgid "Plan a meeting: it goes in the notes, in the calendar of this space, and in your Google Calendar or another calendar."
+msgstr "Programma una riunione: va nelle note, nel calendario di questo spazio e nel tuo Google Calendar o in un altro calendario."
+
+msgid "Plan a meeting from the board: it goes on a card, in the notes, and in a calendar."
+msgstr "Programma una riunione dalla lavagna: va su una scheda, nelle note e in un calendario."

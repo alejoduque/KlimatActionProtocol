@@ -1467,3 +1467,74 @@
         min-height: 320px;
     }
 }
+
+/* --------------------------------------------- a date (dates.js) */
+
+.date-dialog {
+    max-width: 520px;
+    width: calc(100% - 32px);
+    box-sizing: border-box;
+    padding: 16px 18px;
+    font-family: "Courier New", Courier, monospace;
+    color: var(--ink);
+    background: var(--paper);
+    border: 3px double var(--ink);
+}
+
+.date-dialog::backdrop {
+    background: rgba(255, 255, 255, 0.7);
+}
+
+.date-dialog h3 {
+    margin: 0 0 10px;
+}
+
+.date-dialog form label {
+    display: block;
+    margin: 0 0 8px;
+}
+
+.date-dialog input,
+.date-dialog select {
+    font: inherit;
+    border: 1px solid var(--ink);
+    border-radius: 0;
+    padding: 2px 6px;
+    background: var(--paper);
+    color: var(--ink);
+}
+
+.date-dialog input[name="title"] {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin-top: 2px;
+}
+
+.date-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    align-items: baseline;
+}
+
+.date-dialog .date-buttons button {
+    width: auto;
+    font-size: 15px;
+    line-height: 1.4;
+    text-transform: none;
+}
+
+.date-buttons button[value="google"] {
+    font-family: inherit;
+    font-weight: bold;
+    color: var(--paper);
+    background: var(--ink);
+    border: 0;
+    padding: 4px 12px;
+    cursor: pointer;
+}
+
+.pad-moves .pad-date {
+    margin-left: 8px;
+}

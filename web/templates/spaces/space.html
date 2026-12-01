@@ -8,7 +8,7 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="same-origin">
     <link rel="stylesheet" href="{% static "css/live.css" %}?v=18" />
-    <link rel="stylesheet" href="{% static "css/spaces.css" %}?v=6" />
+    <link rel="stylesheet" href="{% static "css/spaces.css" %}?v=7" />
 {% endblock %}
 
 {% block body-attrs %} id="space-page"{% endblock %}
@@ -263,6 +263,31 @@
         </section>
     </div>
     <datalist id="space-categories"></datalist>
+
+    <dialog id="date-dialog" class="date-dialog" aria-labelledby="date-dialog-title">
+        <h3 id="date-dialog-title">// {% trans "a date" %}</h3>
+        <form method="dialog">
+            <label>{% trans "what" %} <input name="title" maxlength="200" required></label>
+            <label>{% trans "day" %} <input name="day" type="date" required></label>
+            <label>{% trans "time" %} <input name="time" type="time" required></label>
+            <label>{% trans "how long" %}
+                <select name="minutes">
+                    <option value="30">30 min</option>
+                    <option value="60">1 h</option>
+                    <option value="90" selected>1 h 30</option>
+                    <option value="120">2 h</option>
+                    <option value="180">3 h</option>
+                </select>
+            </label>
+            <p class="doc-meta">{% trans "KLAP plans the meeting in this space. Google Calendar opens in this browser, with the account that is signed in here; KLAP does not see it. The calendar entry carries the secret link of this space." %}</p>
+            <p class="date-buttons">
+                <button type="submit" value="google">{% trans "plan and open Google Calendar" %}</button>
+                <button type="submit" value="ics" class="link">{% trans "plan only (.ics)" %}</button>
+            </p>
+        </form>
+        <div class="date-result" role="status" hidden></div>
+        <p><button type="button" class="link date-close">{% trans "close" %}</button></p>
+    </dialog>
 </div>
 {% endblock %}
 
@@ -277,9 +302,10 @@
 <script type="text/javascript" charset="utf-8" src="{% static "js/lib/yjs-13.6.27.min.js" %}"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/pad.js" %}?v=4"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/split.js" %}?v=1"></script>
-<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/moves.js" %}?v=1"></script>
-<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/board.js" %}?v=1"></script>
-<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/space.js" %}?v=6"></script>
+<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/moves.js" %}?v=2"></script>
+<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/dates.js" %}?v=1"></script>
+<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/board.js" %}?v=2"></script>
+<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/space.js" %}?v=7"></script>
 <script type="text/javascript">
     new arguman.assembly.Space({{ space_config|safe }}).start();
 </script>

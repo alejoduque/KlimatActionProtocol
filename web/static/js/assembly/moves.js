@@ -144,6 +144,19 @@
                 });
                 row.appendChild(button);
             });
+            if (this.options.planDate) {
+                // a date: a meeting of the space, and a line in the notes
+                var date = document.createElement("button"), textarea = this.options.textarea;
+                date.type = "button";
+                date.className = "instrument t-source pad-date";
+                date.textContent = gettext("date") + " …";
+                date.title = gettext("Plan a meeting: it goes in the notes, in the calendar of this space, and in your Google Calendar or another calendar.");
+                date.addEventListener("click", function () {
+                    var selected = textarea.value.slice(textarea.selectionStart, textarea.selectionEnd);
+                    _this.options.planDate(selected);
+                });
+                row.appendChild(date);
+            }
         },
 
         // a new line that starts with the label; a question takes the

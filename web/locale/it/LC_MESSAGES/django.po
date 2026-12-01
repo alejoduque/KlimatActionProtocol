@@ -1887,3 +1887,27 @@ msgstr "dalle note"
 
 msgid "The board is too big."
 msgstr "La lavagna è troppo grande."
+
+msgid "a date"
+msgstr "una data"
+
+msgid "what"
+msgstr "che cosa"
+
+msgid "day"
+msgstr "giorno"
+
+msgid "time"
+msgstr "ora"
+
+msgid "KLAP plans the meeting in this space. Google Calendar opens in this browser, with the account that is signed in here; KLAP does not see it. The calendar entry carries the secret link of this space."
+msgstr "KLAP programma la riunione in questo spazio. Google Calendar si apre in questo browser, con l'account che è connesso qui; KLAP non lo vede. La voce del calendario contiene il link segreto di questo spazio."
+
+msgid "plan and open Google Calendar"
+msgstr "programma e apri Google Calendar"
+
+msgid "plan only (.ics)"
+msgstr "solo programmare (.ics)"
+
+msgid "close"
+msgstr "chiudi"

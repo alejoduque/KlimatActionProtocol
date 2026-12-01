@@ -893,3 +893,27 @@ msgstr "die Wörter; Strg+Enter oder ein Klick daneben behält sie, Escape brich
 
 msgid "a few words"
 msgstr "ein paar Wörter"
+
+msgid "meeting"
+msgstr "Treffen"
+
+msgid "The meeting needs a title."
+msgstr "Das Treffen braucht einen Titel."
+
+msgid "Planned. Google Calendar is open in a new tab: save the meeting there."
+msgstr "Geplant. Google Kalender ist in einem neuen Tab offen: speichere das Treffen dort."
+
+msgid "Planned. Put it in your calendar:"
+msgstr "Geplant. Trage es in deinen Kalender ein:"
+
+msgid "file for other calendars (.ics)"
+msgstr "Datei für andere Kalender (.ics)"
+
+msgid "date"
+msgstr "Termin"
+
+msgid "Plan a meeting: it goes in the notes, in the calendar of this space, and in your Google Calendar or another calendar."
+msgstr "Plane ein Treffen: es kommt in die Notizen, in den Kalender dieses Raums und in deinen Google Kalender oder einen anderen Kalender."
+
+msgid "Plan a meeting from the board: it goes on a card, in the notes, and in a calendar."
+msgstr "Plane ein Treffen von der Tafel aus: es kommt auf eine Karte, in die Notizen und in einen Kalender."

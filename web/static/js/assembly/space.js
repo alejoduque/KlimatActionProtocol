@@ -171,6 +171,9 @@
                 },
                 onChange: function () {
                     _this.updateMoves();
+                },
+                planDate: function (title) {
+                    _this.openDate("board", title);
                 }
             });
             this.bindCentre();
@@ -188,6 +191,9 @@
                 },
                 openBoard: function () {
                     _this.showBoard(true);
+                },
+                planDate: function (title) {
+                    _this.openDate("notes", title);
                 }
             });
 
@@ -780,7 +786,7 @@
                     return;
                 }
                 var end = new Date(start.getTime() + Number($("meeting-length").value) * 60000);
-                _this.post(_this.urls.meetingNew, {
+                _this.planMeeting({
                     title: $("meeting-title").value,
                     starts_at: start.toISOString(),
                     ends_at: end.toISOString(),
@@ -788,10 +794,45 @@
                 }).then(function () {
                     $("meeting-title").value = "";
                     $("meeting-note").value = "";
-                    _this.announce("state");
-                    return _this.refreshState();
                 }).catch(_this.fail.bind(_this));
             });
+
+            // a date from the notes or the board (dates.js)
+            this.dates = new assembly.DateForm({
+                dialog: $("date-dialog"),
+                canPlan: function () {
+                    return _this.requireName();
+                },
+                plan: function (fields) {
+                    return _this.planMeeting(fields);
+                },
+                notify: function (text) {
+                    _this.notify(text);
+                },
+                planned: function (meeting, line) {
+                    if (_this.sessionId && _this.pad.text) {
+                        _this.pad.insertLine(line);
+                    }
+                    if (_this.dateFrom === "board") {
+                        _this.board.addNoteCard(line);
+                    }
+                }
+            });
+        },
+
+        // a planned meeting of the space; resolves with the meeting
+        planMeeting: function (fields) {
+            var _this = this;
+            return this.post(this.urls.meetingNew, fields).then(function (data) {
+                _this.announce("state");
+                _this.refreshState();
+                return data.meeting;
+            });
+        },
+
+        openDate: function (from, title) {
+            this.dateFrom = from;
+            this.dates.open(title);
         },
 
         // the first planned meeting that can start now, and has no session
