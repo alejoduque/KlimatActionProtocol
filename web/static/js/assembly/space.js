@@ -143,6 +143,12 @@
                 },
                 onDoc: function (doc, session) {
                     _this.board.attach(doc, session);
+                    if (_this.outline) {
+                        _this.outline.sessionChanged();
+                    }
+                },
+                renderText: function () {
+                    return _this.outline ? _this.outline.renderText() : _this.pad.text.toString();
                 }
             });
             this.board = new assembly.Board({
@@ -177,13 +183,30 @@
                 }
             });
             this.bindCentre();
+            // the claim of the space and its reasons, in the notes
+            this.outline = new assembly.Outline({
+                config: config, space: this, pad: this.pad, room: room,
+                head: $("claim-head"), list: $("outline-reasons"),
+                orphans: $("outline-orphans"), main: $("pad-text"),
+                spaceName: function () {
+                    return _this.state && _this.state.name || config.spaceName || "";
+                },
+                onActive: function (textarea) {
+                    if (_this.moves) {
+                        _this.moves.options.textarea = textarea;
+                    }
+                },
+                onChange: function () {
+                    _this.updateMoves();
+                }
+            });
             this.moves = new assembly.NoteMoves({
                 relations: config.relations,
                 row: $("pad-moves"), next: $("pad-next"), aid: $("pad-aid"),
                 view: document.querySelector("#space-centre .notes-view"),
                 textarea: $("pad-text"),
                 insert: function (text) {
-                    _this.pad.insertLine(text);
+                    _this.outline.insertLine(text);
                 },
                 openItem: function (id) {
                     _this.showPane("library");
@@ -1644,7 +1667,7 @@
             }
             this.moves.update({
                 session: id,
-                text: pad.text.toString(),
+                text: this.outline ? this.outline.renderText() : pad.text.toString(),
                 docs: this.sessionDocs(),
                 minutes: (Date.now() - new Date(session.started_at).getTime()) / 60000,
                 boardEmpty: this.board ? this.board.isEmpty() : true
@@ -1930,8 +1953,17 @@
             $("pad-restore").addEventListener("click", function () {
                 if (_this.revisionText !== undefined &&
                         window.confirm(gettext("Bring this version back? It becomes a new edit for everyone."))) {
-                    _this.pad.replaceText(_this.revisionText);
-                    _this.pad.render();
+                    // every text of the notes, as it was (the reasons have
+                    // their own history)
+                    var slots = _this.revisionSlots || {notes: _this.revisionText};
+                    _this.pad.slotNames().forEach(function (name) {
+                        if (!(name in slots)) {
+                            slots[name] = "";
+                        }
+                    });
+                    Object.keys(slots).forEach(function (name) {
+                        _this.pad.replaceSlot(name, slots[name]);
+                    });
                     panel.hidden = true;
                 }
             });
@@ -1950,6 +1982,7 @@
             this.get(this.urlFor("padRevisions", this.sessionId) + "/" + revision.id)
                 .then(function (data) {
                     _this.revisionText = data.text;
+                    _this.revisionSlots = data.slots || null;
                     $("pad-revision-text").textContent = data.text;
                 }).catch(this.fail.bind(this));
         },

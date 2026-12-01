@@ -11,6 +11,7 @@ calls premises/reasons.py and says what happened.
 """
 import json
 
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils.translation import ugettext as _
 
@@ -143,6 +144,8 @@ def act(request, contention, action, pk=None, keeper_of=None, auto_of=None):
         raise ReasonError("unknown action", 404)
     except ReasonError as error:
         return error.status, {"error": error.message}, None
+    except Http404:
+        return 404, {"error": _("This reason is not part of this claim.")}, None
 
 
 def revision(contention):

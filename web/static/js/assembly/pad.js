@@ -16,7 +16,9 @@
         COMPARE_EVERY = 15000,
         SAVE_QUIET = 30000,     // after the last edit
         SAVE_LATEST = 120000,   // even when the typing does not stop
-        LOCAL = "local", REMOTE = "remote";
+        LOCAL = "local", REMOTE = "remote",
+        // a change that bound textareas must show, but that is ours to send
+        REMOTE_LIKE = "restore";
 
     function toBase64(bytes) {
         var binary = "", size = 0x8000;
@@ -94,6 +96,92 @@
         });
         return position;
     }
+
+    // One more text of the notes bound to its own textarea: the notes under
+    // a reason ("notes:<id>", outline.js). The same rules as the main text:
+    // what you type goes to Yjs; what others type moves your caret, not
+    // your words.
+    function Binding(doc, text, textarea) {
+        var _this = this;
+        this.doc = doc;
+        this.text = text;
+        this.textarea = textarea;
+        this.shown = textarea.value = text.toString();
+        this.handlers = {
+            compositionstart: function () {
+                _this.composing = true;
+            },
+            compositionend: function () {
+                _this.composing = false;
+                _this.fromTextarea();
+                _this.render();
+            },
+            input: function () {
+                if (!_this.composing) {
+                    _this.fromTextarea();
+                }
+            }
+        };
+        Object.keys(this.handlers).forEach(function (name) {
+            textarea.addEventListener(name, _this.handlers[name]);
+        });
+        this.observer = function (event, transaction) {
+            if (transaction.origin !== LOCAL) {
+                _this.apply(event.delta);
+            }
+        };
+        text.observe(this.observer);
+    }
+
+    Binding.prototype = {
+        fromTextarea: function () {
+            this.replace(this.textarea.value);
+        },
+
+        replace: function (value) {
+            var _this = this, change = difference(this.shown || "", value);
+            if (!change.remove && !change.insert) {
+                return;
+            }
+            this.shown = value;
+            this.doc.transact(function () {
+                if (change.remove) {
+                    _this.text.delete(change.index, change.remove);
+                }
+                if (change.insert) {
+                    _this.text.insert(change.index, change.insert);
+                }
+            }, LOCAL);
+        },
+
+        render: function () {
+            this.shown = this.textarea.value = this.text.toString();
+            this.textarea.dispatchEvent(new Event("klap:render"));
+        },
+
+        apply: function (delta) {
+            if (this.composing) {
+                return;
+            }
+            var textarea = this.textarea, focused = document.activeElement === textarea,
+                start = moveCaret(textarea.selectionStart, delta),
+                end = moveCaret(textarea.selectionEnd, delta);
+            this.render();
+            if (focused) {
+                textarea.setSelectionRange(start, end);
+            }
+        },
+
+        destroy: function () {
+            var _this = this;
+            Object.keys(this.handlers).forEach(function (name) {
+                _this.textarea.removeEventListener(name, _this.handlers[name]);
+            });
+            try {
+                this.text.unobserve(this.observer);
+            } catch (e) {}
+        }
+    };
 
     // options: room, textarea, csrfToken, url(sessionId), onStatus(text)
     function Pad(options) {
@@ -284,6 +372,7 @@
         render: function () {
             if (this.text) {
                 this.shown = this.textarea.value = this.text.toString();
+                this.textarea.dispatchEvent(new Event("klap:render"));
             }
         },
 
@@ -351,6 +440,66 @@
             }
             this.fromTextarea();
             textarea.focus();
+        },
+
+        // ------------------------------------------- the texts under reasons
+
+        // the text named name ("notes" is the main one), or null
+        slotText: function (name) {
+            return this.doc ? this.doc.getText(name) : null;
+        },
+
+        bindSlot: function (name, textarea) {
+            if (!this.doc || name === "notes") {
+                return null;
+            }
+            return new Binding(this.doc, this.doc.getText(name), textarea);
+        },
+
+        // the names of all the texts of the notes, also of removed reasons
+        slotNames: function () {
+            var names = [];
+            if (this.doc) {
+                this.doc.share.forEach(function (type, name) {
+                    if (name === "notes" || name.indexOf("notes:") === 0) {
+                        names.push(name);
+                    }
+                });
+            }
+            return names;
+        },
+
+        slots: function () {
+            var _this = this, slots = {};
+            this.slotNames().forEach(function (name) {
+                var text = _this.doc.getText(name).toString();
+                if (text || name === "notes") {
+                    slots[name] = text;
+                }
+            });
+            return slots;
+        },
+
+        // a text of an older version back, as a new edit
+        replaceSlot: function (name, value) {
+            if (name === "notes") {
+                this.replaceText(value);
+                this.render();
+                return;
+            }
+            var text = this.slotText(name), current = text.toString(),
+                change = difference(current, value);
+            if (!change.remove && !change.insert) {
+                return;
+            }
+            this.doc.transact(function () {
+                if (change.remove) {
+                    text.delete(change.index, change.remove);
+                }
+                if (change.insert) {
+                    text.insert(change.index, change.insert);
+                }
+            }, REMOTE_LIKE);
         },
 
         insertAtCaret: function (value) {
@@ -465,7 +614,10 @@
         formData: function () {
             var data = new FormData();
             data.append("csrfmiddlewaretoken", this.options.csrfToken);
-            data.append("text", this.text.toString());
+            // the whole session as one text, in the order of the editor
+            data.append("text", this.options.renderText ? this.options.renderText()
+                                                         : this.text.toString());
+            data.append("slots", JSON.stringify(this.slots()));
             data.append("state", toBase64(Y.encodeStateAsUpdate(this.doc)));
             data.append("board", boardJSON(this.doc));
             return data;
@@ -518,4 +670,5 @@
     assembly.Pad.difference = difference;
     assembly.Pad.moveCaret = moveCaret;
     assembly.Pad.LOCAL = LOCAL;
+    assembly.Pad.Binding = Binding;
 })(window.arguman = window.arguman || {});

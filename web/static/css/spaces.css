@@ -647,7 +647,11 @@
 }
 
 .space #pad-text {
-    flex: 1;
+    flex: 0 0 auto;
+    width: 100%;
+    box-sizing: border-box;
+    min-height: 7em;
+    overflow: hidden;
     resize: none;
     padding: 8px 10px;
     font-size: 16px;
@@ -1537,4 +1541,243 @@
 
 .pad-moves .pad-date {
     margin-left: 8px;
+}
+
+
+/* -------------------------------- the claim and its reasons (outline.js) */
+
+.claim-outline {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.claim-head {
+    margin: 0 0 8px;
+}
+
+.claim-head .claim-title {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0 0 4px;
+    padding: 4px 0;
+    font: bold 19px/1.35 "Courier New", Courier, monospace;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    border-bottom: 3px double var(--ink);
+    resize: none;
+    overflow: hidden;
+}
+
+.claim-head h2.claim-title {
+    border-bottom: 3px double var(--ink);
+}
+
+.claim-head .claim-description {
+    margin: 0 0 4px;
+    font-size: 14px;
+}
+
+.claim-line {
+    margin: 2px 0 0;
+    font-size: 12.5px;
+}
+
+.claim-line label,
+.claim-line button {
+    font-size: inherit;
+}
+
+.claim-form input {
+    font: inherit;
+    border: 2px solid var(--ink);
+    border-radius: 0;
+    padding: 4px 6px;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0 0 6px;
+}
+
+.claim-form .claim-ask {
+    margin: 0 0 6px;
+}
+
+.reason-block {
+    position: relative;
+    margin: 8px 0 0 calc(var(--depth, 0) * 2.4ch);
+    padding: 2px 0 2px 10px;
+    border-left: var(--line, 1px solid var(--ink));
+    background: var(--field, transparent);
+}
+
+.reason-block.t-source {
+    --line: 1px solid var(--ink);
+}
+
+.reason-line {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+}
+
+.reason-type {
+    flex: 0 0 auto;
+    font-weight: bold;
+    white-space: nowrap;
+}
+
+.reason-type::after {
+    content: ":";
+}
+
+.space .reason-text {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    font: 16px/1.5 "Courier New", Courier, monospace;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    resize: none;
+    overflow: hidden;
+}
+
+.space .reason-text:focus,
+.space .reason-slot:focus {
+    outline: 1px dashed var(--ink);
+    outline-offset: 2px;
+}
+
+.reason-types {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 4px 0;
+}
+
+.reason-types[hidden],
+.reason-state[hidden],
+.reason-comments[hidden],
+.reason-history[hidden] {
+    display: none;
+}
+
+.reason-state {
+    margin: 2px 0;
+    font-size: 12.5px;
+    color: var(--meta);
+}
+
+.reason-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 10px;
+    font-size: 12px;
+    color: var(--meta);
+}
+
+.reason-meta .link {
+    font-size: 12px;
+}
+
+.reason-mark {
+    border: 1px solid var(--meta);
+    padding: 0 4px;
+}
+
+.reason-signals {
+    display: inline-flex;
+    gap: 3px;
+}
+
+.reason-signals .signal {
+    font: 11.5px/1.4 "Courier New", Courier, monospace;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--ink);
+    border-radius: 0;
+    padding: 0 5px;
+    text-transform: none;
+    width: auto;
+}
+
+.reason-signals .signal[aria-pressed="true"] {
+    background: var(--ink);
+    color: var(--paper);
+}
+
+/* reasons of others are written in the same way; a change is a proposal */
+.reason-block.is-theirs .reason-text:focus {
+    outline-style: dotted;
+}
+
+.reason-proposal {
+    margin: 4px 0;
+    padding: 3px 6px;
+    border: 1px dashed var(--ink);
+    font-size: 13px;
+}
+
+.reason-comments,
+.reason-history {
+    margin: 4px 0;
+    font-size: 13px;
+}
+
+.reason-comments ul,
+.reason-history ol {
+    margin: 2px 0;
+    padding-left: 18px;
+}
+
+.reason-comment-form {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+}
+
+.reason-comment-form input {
+    flex: 1;
+    font: inherit;
+    border: 1px solid var(--ink);
+    border-radius: 0;
+    padding: 1px 4px;
+}
+
+.space .reason-slot {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 4px 0 0;
+    padding: 2px 4px;
+    font: 15px/1.5 "Courier New", Courier, monospace;
+    color: var(--ink);
+    background: none;
+    border: 0;
+    border-top: 1px dotted var(--soft);
+    resize: none;
+    overflow: hidden;
+}
+
+.space .reason-slot::placeholder {
+    color: transparent;
+}
+
+.space .reason-block:hover .reason-slot::placeholder,
+.space .reason-slot:focus::placeholder {
+    color: var(--meta);
+}
+
+.reason-orphan {
+    margin: 10px 0 0;
+    border-left: 1px dashed var(--meta);
+    padding-left: 8px;
+}
+
+.no-session .reason-slot {
+    display: none;
 }

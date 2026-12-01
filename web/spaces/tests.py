@@ -1054,3 +1054,113 @@ class MeetingTest(SpaceTestCase):
             self.assertLessEqual(len(part), 75)
             part.decode("utf-8")  # no broken character
         self.assertEqual(folded.replace(b"\r\n ", b"").decode("utf-8"), line)
+
+
+class ClaimInSpaceTest(SpaceTestCase):
+    """The claim of a space and its reasons, from the notes."""
+
+    def setUp(self):
+        super(ClaimInSpaceTest, self).setUp()
+        self.creator = self.user
+        self.session = Session.objects.create(space=self.space, title="s")
+
+    def claim(self, **params):
+        return self.result(self.client.get(self.url("space_claim"), params))
+
+    def reason(self, action, pk=None, **data):
+        data.setdefault("session", self.session.pk)
+        name = "space_reason_on" if pk else "space_reason"
+        args = (action, pk) if pk else (action,)
+        response = self.post(self.url(name, *args), data)
+        return response.status_code, self.result(response)
+
+    def test_a_space_makes_its_claim_unlisted(self):
+        from premises.models import Contention
+        self.assertIsNone(self.claim()["claim"])
+        data = self.result(self.post(self.url("space_claim"),
+                                     {"title": u"Rivers are persons"}))
+        self.assertEqual(data["claim"]["title"], u"Rivers are persons")
+        self.assertTrue(data["claim"]["mayEdit"])
+        contention = Contention.objects.get(title=u"Rivers are persons")
+        self.assertFalse(contention.is_published)
+        space = Space.objects.get(pk=self.space.pk)
+        self.assertEqual(space.contention, contention)
+        self.assertTrue(space.owns_claim)
+        # someone else with the link cannot change it any more
+        self.as_someone_else()
+        response = self.post(self.url("space_claim"), {"title": u"other"})
+        self.assertEqual(response.status_code, 403)
+        response = self.post(self.url("space_claim_edit"), {"title": u"x"})
+        self.assertEqual(response.status_code, 403)
+
+    def test_link_an_existing_claim_by_its_address(self):
+        from premises.models import Contention
+        owner = Profile.objects.create(username="owner")
+        contention = Contention.objects.create(
+            title=u"Soil is alive", user=owner, language="en",
+            is_published=True)
+        data = self.result(self.post(self.url("space_claim"), {
+            "url": "https://klap.example.org/%s" % contention.slug}))
+        self.assertEqual(data["claim"]["id"], contention.pk)
+        self.assertFalse(data["claim"]["mayEdit"])  # not its owner
+        self.assertEqual(self.post(self.url("space_claim"), {
+            "url": "https://klap.example.org/nothing-here"}).status_code, 404)
+
+    def test_reasons_from_the_notes_are_marked_and_kept_by_the_space(self):
+        from premises.models import Premise, Proposal, SUPPORT, OBJECTION
+        self.post(self.url("space_claim"), {"title": u"Rivers are persons"})
+        self.as_someone_else()  # a guest writes a reason
+        status, data = self.reason("create", premise_type=SUPPORT,
+                                   text=u"they carry life")
+        self.assertEqual(status, 201)
+        reason = data["reason"]
+        self.assertEqual(self.claim(session=self.session.pk)["marks"],
+                         {str(reason["id"]): ["added"]})
+        # a second guest proposes a change: it may be taken by itself later
+        self.as_someone_else()
+        status, data = self.reason("change", reason["id"], version=0,
+                                   text=u"they carry all life")
+        self.assertEqual(data["done"], "proposed")
+        self.assertTrue(Proposal.objects.get(pk=data["proposal"]["id"]).auto)
+        self.assertEqual(self.claim(session=self.session.pk)["marks"][
+            str(reason["id"])], ["added", "proposed"])
+        # the keeper of the space (who made it) changes it directly
+        self.client.cookies.clear()
+        self.client.force_login(self.creator) if hasattr(
+            self.client, "force_login") else None
+        premise = Premise.objects.get(pk=reason["id"])
+        from premises import reasons
+        done, _ = reasons.edit_reason(
+            premise, self.creator, {"text": u"rivers carry life",
+                                    "version": 0},
+            keeper=True)
+        self.assertEqual(done, "applied")
+
+    def test_reasons_of_another_claim_are_not_found(self):
+        from premises.models import Contention, Premise, SUPPORT
+        self.post(self.url("space_claim"), {"title": u"Mine"})
+        owner = Profile.objects.create(username="owner")
+        other = Contention.objects.create(title=u"Other", user=owner,
+                                          language="en")
+        premise = Premise.objects.create(argument=other, user=owner,
+                                         premise_type=SUPPORT, text=u"x")
+        status, _ = self.reason("change", premise.pk, version=0, text=u"y")
+        self.assertEqual(status, 404)
+
+    def test_title_change_moves_the_questions_about_its_words(self):
+        from premises.models import Premise, SEMANTIC
+        self.post(self.url("space_claim"), {"title": u"Rivers are persons"})
+        status, data = self.reason("create", premise_type=SEMANTIC,
+                                   text=u"legal persons?",
+                                   anchor={"text": u"persons"})
+        self.assertEqual(status, 201)
+        self.post(self.url("space_claim_edit"),
+                  {"title": u"All rivers are persons"})
+        premise = Premise.objects.get(pk=data["reason"]["id"])
+        self.assertEqual((premise.anchor_start, premise.anchor_text),
+                         (3, u"persons"))
+
+    def test_same_revision_answers_same(self):
+        self.post(self.url("space_claim"), {"title": u"Rivers are persons"})
+        revision = self.claim()["claim"]["revision"]
+        self.assertTrue(self.claim(rev=revision)["same"])

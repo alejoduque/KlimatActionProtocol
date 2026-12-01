@@ -245,7 +245,13 @@
         this.reconnectTimer = null;
         this.keepalive = null;
         this.stopped = false;
-        this.tab = tabKey(false);
+        // listen: only hear and say "changed" in this room, as nobody
+        // (no tile, no call); a space listens to the map of its claim
+        this.listen = !!options.listen;
+        if (this.listen) {
+            this.nick = LISTENER;
+        }
+        this.tab = tabKey(false) + (this.listen ? ":listen" : "");
         var _this = this;
         // a phone that comes back to the page reconnects now, not after
         // the back-off
@@ -278,6 +284,9 @@
         }
         return key;
     }
+
+    // the name of a page that only listens; never shown as a person
+    var LISTENER = "\u0000listen";
 
     // Keepalive: a ping every PING_EVERY. A relay that answers with pong is
     // expected to answer again; with no message for SILENT_AFTER the
@@ -362,6 +371,15 @@
                 _this.updateUsers(JSON.parse(data).users || {});
                 return;
             }
+            if (message.type === "replaced" && _this.listen) {
+                // a copied tab listens too: this one takes a key of its own
+                _this.tab = Math.random().toString(36).slice(2) + ":listen";
+                _this.ws = null;
+                setTimeout(function () {
+                    _this.connect();
+                }, 1000);
+                return;
+            }
             if (message.type === "replaced") {
                 // this tab is in the room again with a newer page
                 _this.replaced = true;
@@ -435,7 +453,7 @@
         button.addEventListener("click", function () {
             box.parentNode && box.parentNode.removeChild(box);
             _this.replaced = false;
-            _this.tab = tabKey(true);  // a tab copied with its key
+            _this.tab = tabKey(true) + (_this.listen ? ":listen" : "");  // a tab copied with its key
             _this.retry = 1000;
             _this.connect();
         });
@@ -444,8 +462,19 @@
         document.body.appendChild(box);
     };
 
-    Room.prototype.updateUsers = function (users) {
-        var _this = this, joined = [];
+    Room.prototype.updateUsers = function (all) {
+        var _this = this, joined = [], users = {};
+        // pages that only listen are nobody: no tile, no call
+        Object.keys(all).forEach(function (id) {
+            if (!all[id] || all[id].name !== LISTENER) {
+                users[id] = all[id];
+            }
+        });
+        if (this.listen) {
+            this.users = users;
+            this.emit("users", users, []);
+            return;
+        }
         Object.keys(users).forEach(function (id) {
             if (id !== _this.id && !_this.peers[id]) {
                 _this.peers[id] = new Peer(_this, id);
@@ -519,5 +548,6 @@
         });
     };
 
+    Room.LISTENER = LISTENER;
     assembly.Room = Room;
 })(window.arguman = window.arguman || {});

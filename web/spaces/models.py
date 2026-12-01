@@ -17,7 +17,7 @@ from django.utils.translation import ugettext_lazy as _
 from markdown2 import markdown
 from unidecode import unidecode
 
-from premises.models import Contention, PREMISE_CLASSES
+from premises.models import Contention, Premise, PREMISE_CLASSES
 from spaces.filetypes import INLINE_TYPES
 
 MAX_NAME_LENGTH = 30
@@ -104,6 +104,8 @@ class Space(models.Model):
     hook_key = models.CharField(max_length=32, unique=True, default=new_token)
     anarlog_secret = models.CharField(max_length=255, blank=True)
     anarlog_transcripts = models.BooleanField(default=False)
+    # the claim was made from this space: its keepers may change its title
+    owns_claim = models.BooleanField(default=False)
 
     def __str__(self):
         return self.name
@@ -338,6 +340,10 @@ class PadRevision(models.Model):
     # the board of the session, as JSON (board.js), for the exports: the
     # server cannot read the Yjs state
     board = models.TextField(blank=True, default="")
+    # the texts of the notes, by name: "notes" under the claim and
+    # "notes:<reason id>" under each reason (outline.js), as JSON; empty in
+    # revisions from before, where `text` is all of it
+    slots = models.TextField(blank=True, default="")
     created_at = models.DateTimeField(default=now)
 
     class Meta:
@@ -392,3 +398,39 @@ class Meeting(models.Model):
 
     def __str__(self):
         return self.title
+
+
+SESSION_REASON_ACTIONS = [(action, action) for action in (
+    "added", "changed", "commented", "proposed", "removed")]
+
+
+class SessionReason(models.Model):
+    """
+    What a session did to the reasons of the claim of its space: they are
+    marked "new in this session" in the notes, and a reason "added" in a
+    space is kept by the keepers of that space.
+    """
+    session = models.ForeignKey(Session, related_name="reasons")
+    premise = models.ForeignKey(Premise, related_name="session_marks")
+    action = models.CharField(max_length=10, choices=SESSION_REASON_ACTIONS)
+    by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
+                           on_delete=models.SET_NULL, related_name="+")
+    created_at = models.DateTimeField(default=now)
+
+    class Meta:
+        ordering = ["id"]
+
+
+def slots_of(revision):
+    """{name: text} of a PadRevision; old ones have only "notes"."""
+    if revision is None:
+        return {}
+    if revision.slots:
+        try:
+            found = json.loads(revision.slots)
+        except ValueError:
+            found = None
+        if isinstance(found, dict):
+            return dict((name, text) for name, text in found.items()
+                        if isinstance(text, basestring))
+    return {"notes": revision.text or u""}

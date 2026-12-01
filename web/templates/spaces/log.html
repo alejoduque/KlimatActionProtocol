@@ -40,6 +40,8 @@
             :: {% if entry.action == "space_created" %}{% trans "made the space" %}
             {% elif entry.action == "link_rotated" %}{% trans "changed the link" %}
             {% elif entry.action == "space_renamed" %}{% trans "renamed the space" %}
+            {% elif entry.action == "claim_set" %}{% trans "chose the claim of the space" %}
+            {% elif entry.action == "claim_edited" %}{% trans "changed the words of the claim" %}
             {% elif entry.action == "meeting_planned" %}{% trans "planned a meeting" %}
             {% elif entry.action == "meeting_removed" %}{% trans "took a meeting off the plan" %}
             {% elif entry.action == "space_group" %}{% trans "changed the group that keeps the space" %}

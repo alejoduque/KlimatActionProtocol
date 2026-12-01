@@ -28,6 +28,7 @@ from django.views.generic import View
 from markdown2 import markdown
 
 from main.ice import ice_servers
+from premises.constants import MAX_PREMISE_CONTENT_LENGTH
 from premises.models import (Contention, PREMISE_CLASSES, PREMISE_HELP,
                              PREMISE_TYPES)
 from spaces import anarlog, calendar, categorize, export, filetypes
@@ -37,7 +38,8 @@ from spaces.models import (Category, ChatMessage, Item, LogEntry, Meeting,
                            PadRevision, RELATIONS, Session, Space, TEXT_KINDS,
                            ITEM_KINDS, MAX_NAME_LENGTH, SOURCE_ANARLOG,
                            SOURCE_CHAT, SOURCE_UPLOAD, SUMMARY, TEXT, URL,
-                           groups_of, in_group, name_of, render_markdown)
+                           SessionReason, slots_of, groups_of, in_group, name_of,
+                           render_markdown)
 
 MAX_SPACE_NAME = 120
 MAX_TITLE = 200
@@ -261,10 +263,12 @@ class SpaceDetailView(SpaceView):
             "kinds": [{"kind": kind, "label": unicode(label)}
                       for kind, label in ITEM_KINDS],
             # the reason types of the claim map, for documents and notes
-            "relations": [{"class": PREMISE_CLASSES[kind],
+            "relations": [{"class": PREMISE_CLASSES[kind], "type": kind,
                            "label": unicode(label),
                            "help": unicode(PREMISE_HELP[kind])}
                           for kind, label in PREMISE_TYPES],
+            "maxLength": MAX_PREMISE_CONTENT_LENGTH,
+            "spaceName": space.name,
             "canManage": space.can_manage(request.user),
             "group": space.group.name if space.group else None,
             "groups": [{"id": group.pk, "name": group.name}
@@ -303,7 +307,16 @@ class SpaceDetailView(SpaceView):
                 "anarlogImport": per_session("space_anarlog_import"),
                 "anarlogSettings": url("space_anarlog_settings"),
                 "log": url("space_log"),
+                "claim": url("space_claim"),
+                "claimEdit": url("space_claim_edit"),
+                "reason": url("space_reason_on", "act", 0).replace(
+                    "/act/0", "/{action}/{id}"),
+                "reasonNew": url("space_reason", "create"),
             },
+            "claim": {"slug": space.contention.slug,
+                      "url": space.contention.get_absolute_url(),
+                      "room": "klap:%s" % space.contention.slug}
+            if space.contention else None,
         }
 
     def get(self, request):
@@ -962,6 +975,18 @@ class PadView(SpaceView):
         board = request.POST.get("board", "")
         if len(board) > MAX_BOARD:
             return error(_("The board is too big."), 413)
+        slots = request.POST.get("slots", "")
+        if len(slots) > MAX_PAD_STATE:
+            return error(_("The notes are too long."), 413)
+        if slots:
+            try:
+                parsed = json.loads(slots)
+                if not isinstance(parsed, dict) or not all(
+                        isinstance(value, basestring)
+                        for value in parsed.values()):
+                    raise ValueError
+            except ValueError:
+                return error("invalid slots")
         if board:
             try:
                 if not isinstance(json.loads(board), dict):
@@ -973,19 +998,20 @@ class PadView(SpaceView):
         if latest is not None:
             recent = now() - latest.created_at < timedelta(
                 seconds=MIN_PAD_SAVE_SECONDS)
-            if latest.text == text and latest.board == board:
+            if (latest.text == text and latest.board == board and
+                    latest.slots == slots):
                 return json_response({"saved": False})
             if recent:
                 return json_response({"saved": False, "soon": True})
         PadRevision.objects.create(session=session, text=text, state=state,
-                                   board=board)
+                                   board=board, slots=slots)
         return json_response({"saved": True})
 
 
 class PadRevisionsView(SpaceView):
     def get(self, request, pk):
         revisions = (self.get_session(pk).pad_revisions
-                     .defer("state", "text", "board")[:500])
+                     .defer("state", "text", "board", "slots")[:500])
         return json_response({"revisions": [
             {"id": revision.pk, "created_at": revision.created_at.isoformat()}
             for revision in revisions]})
@@ -995,7 +1021,7 @@ class PadRevisionView(SpaceView):
     def get(self, request, pk, revision):
         found = get_object_or_404(PadRevision, session=self.get_session(pk),
                                   pk=revision)
-        return json_response({"text": found.text,
+        return json_response({"text": found.text, "slots": slots_of(found),
                               "created_at": found.created_at.isoformat()})
 
 
@@ -1133,3 +1159,184 @@ class AnarlogHookView(View):
             except IntegrityError:
                 pass  # the same meeting arrived at the same moment
         return json_response({"ok": True})
+
+
+# ------------------------------------------------- the claim of the space
+
+class SpaceClaimMixin(object):
+    """The claim of the space and who keeps which of its reasons."""
+
+    def keeper_of(self):
+        """keeper_of(premise): the person keeps this space, and the reason
+        was written in it."""
+        manages = self.space.can_manage(self.request.user)
+        if not manages:
+            return lambda premise: False
+        added = set(SessionReason.objects.filter(
+            session__space=self.space, action="added")
+            .values_list("premise_id", flat=True))
+        return lambda premise: premise.pk in added
+
+    @staticmethod
+    def written_in_a_space(premise):
+        return SessionReason.objects.filter(premise=premise,
+                                            action="added").exists()
+
+    def may_edit_claim(self, contention):
+        from premises.reasons import is_keeper
+        return is_keeper(contention, self.request.user) or (
+            self.space.owns_claim and
+            self.space.can_manage(self.request.user))
+
+    def session_for(self, data):
+        session_id = data.get("session")
+        if isinstance(session_id, int):
+            found = self.space.sessions.filter(pk=session_id).first()
+            if found is not None:
+                return found
+        return self.space.open_session()
+
+    def claim_payload(self, contention, session_id=None):
+        from premises.outline import outline
+        data = outline(contention, self.request.user,
+                       keeper_of=self.keeper_of())
+        data["claim"]["mayEdit"] = self.may_edit_claim(contention)
+        data["claim"]["ownsClaim"] = self.space.owns_claim
+        data["claim"]["mayChange"] = self.space.can_manage(self.request.user)
+        marks = {}
+        if session_id:
+            for mark in SessionReason.objects.filter(
+                    session__space=self.space, session_id=session_id):
+                marks.setdefault(str(mark.premise_id), [])
+                if mark.action not in marks[str(mark.premise_id)]:
+                    marks[str(mark.premise_id)].append(mark.action)
+        data["marks"] = marks
+        return data
+
+
+class SpaceClaimView(SpaceClaimMixin, SpaceView):
+    """
+    GET: the claim of the space with all its reasons (premises/outline.py);
+    ?rev=N answers {"same": true} when nothing changed; ?session=ID adds
+    what that session did. POST {"title"}: a new claim made from the space;
+    POST {"url"}: an existing claim of KLAP.
+    """
+
+    def get(self, request):
+        from premises.reasons import settle_proposals
+        contention = self.space.contention
+        if contention is None:
+            return json_response({"claim": None})
+        settle_proposals(contention)
+        contention = Contention.objects.get(pk=contention.pk)
+        if request.GET.get("rev") == str(contention.revision):
+            return json_response({"same": True,
+                                  "revision": contention.revision})
+        session = request.GET.get("session")
+        response = json_response(self.claim_payload(
+            contention, int(session) if session and session.isdigit()
+            else None))
+        response["Cache-Control"] = "no-store"
+        return response
+
+    def post(self, request):
+        space, data = self.space, self.body()
+        if space.contention_id and not space.can_manage(request.user):
+            return error(_("Only who keeps the space can change its claim."),
+                         403)
+        self.visitor_name(data.get("name"))
+        address = data.get("url")
+        if isinstance(address, basestring) and address.strip():
+            path = urlparse(address.strip()).path.rstrip("/")
+            slug = path.rsplit("/", 1)[-1]
+            contention = Contention.objects.filter(slug=slug).first()
+            if contention is None:
+                return error(_("There is no claim at this address."), 404)
+            space.contention, space.owns_claim = contention, False
+        else:
+            title = data.get("title")
+            if not isinstance(title, basestring) or not title.strip():
+                return error(_("Write the claim in one sentence."))
+            from i18n.utils import normalize_language_code
+            language = normalize_language_code(get_language())
+            if language not in settings.AVAILABLE_LANGUAGES:
+                language = settings.AVAILABLE_LANGUAGES[0]
+            # reachable by its address, not in the lists of KLAP
+            contention = Contention.objects.create(
+                title=title.strip()[:255], user=request.user,
+                language=language, is_published=False)
+            space.contention, space.owns_claim = contention, True
+        space.save(update_fields=["contention", "owns_claim"])
+        self.log("claim_set", contention.title)
+        return json_response(self.claim_payload(contention))
+
+
+class SpaceClaimEditView(SpaceClaimMixin, SpaceView):
+    """The words of the claim: {"title", "description"}."""
+
+    def post(self, request):
+        from premises.reasons import bump
+        from premises.views import move_anchors
+        contention = self.space.contention
+        if contention is None:
+            raise Http404
+        if not self.may_edit_claim(contention):
+            return error(_("Only who keeps the claim can change its words."),
+                         403)
+        data = self.body()
+        title = data.get("title")
+        if isinstance(title, basestring) and title.strip():
+            old = contention.title
+            contention.title = title.strip()[:255]
+            Contention.objects.filter(pk=contention.pk).update(
+                title=contention.title)
+            # the questions about its words follow the new words
+            move_anchors(contention.premises.filter(parent__isnull=True),
+                         old, contention.title)
+        description = data.get("description")
+        if isinstance(description, basestring):
+            Contention.objects.filter(pk=contention.pk).update(
+                description=description.strip()[:5000])
+        bump(contention)
+        self.log("claim_edited", contention.title)
+        contention = Contention.objects.get(pk=contention.pk)
+        return json_response(self.claim_payload(contention))
+
+
+SESSION_MARK = {"create": "added", "comment": "commented",
+                "remove": "removed", "restore": "changed"}
+
+
+class SpaceReasonView(SpaceClaimMixin, SpaceView):
+    """The actions on the reasons of the claim (premises/actions.py)."""
+
+    def get(self, request, action, pk=None):
+        if action != "history":
+            raise Http404
+        return self.post(request, action, pk)
+
+    def post(self, request, action, pk=None):
+        from premises.actions import ACTIONS, act
+        contention = self.space.contention
+        if contention is None or action not in ACTIONS:
+            raise Http404
+        data = self.body()
+        self.visitor_name(data.get("name"))
+        status, payload, premise = act(
+            request, contention, action, int(pk) if pk else None,
+            keeper_of=self.keeper_of(), auto_of=self.written_in_a_space)
+        if premise is not None and status < 300:
+            mark = SESSION_MARK.get(action)
+            if action in ("change", "remove") and \
+                    payload.get("done") == "proposed":
+                mark = "proposed"
+            elif action == "change":
+                mark = "changed"
+            elif action == "decide" and data.get("accept"):
+                mark = "changed"
+            session = self.session_for(data)
+            if mark and session is not None:
+                SessionReason.objects.create(
+                    session=session, premise=premise, action=mark,
+                    by=request.user)
+        return json_response(payload, status=status)
