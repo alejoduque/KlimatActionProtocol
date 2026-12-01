@@ -1149,3 +1149,32 @@
         animation: none;
     }
 }
+
+/* this tab was replaced by a newer page of the same tab (room.js) */
+.room-replaced {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    z-index: 1000;
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 12px 16px;
+    font-family: "Courier New", Courier, monospace;
+    color: var(--ink, #000);
+    background: var(--paper, #fff);
+    border: 3px double var(--ink, #000);
+}
+
+.room-replaced p {
+    margin: 0 0 8px;
+}
+
+.room-replaced button {
+    font: inherit;
+    color: inherit;
+    background: none;
+    border: 1px solid currentColor;
+    padding: 2px 10px;
+    cursor: pointer;
+}

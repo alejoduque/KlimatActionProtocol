@@ -105,23 +105,85 @@ func TestSilentClientAfterPingIsDropped(t *testing.T) {
 	}
 }
 
-func TestClientThatNeverPingsIsKept(t *testing.T) {
-	old := ReadTimeout
-	ReadTimeout = 200 * time.Millisecond
-	defer func() { ReadTimeout = old }()
+func TestClientThatNeverPingsIsDroppedLater(t *testing.T) {
+	oldRead, oldFirst := ReadTimeout, FirstPing
+	ReadTimeout, FirstPing = 200*time.Millisecond, 200*time.Millisecond
+	defer func() { ReadTimeout, FirstPing = oldRead, oldFirst }()
 
 	server := httptest.NewServer(websocket.Server{Handler: Handler})
 	defer server.Close()
 
-	a := dial(t, server)
+	a, b := dial(t, server), dial(t, server)
 	defer a.Close()
+	defer b.Close()
 	receiveType(t, a, "init")
-	command(t, a, "join", "test:old")
+	receiveType(t, b, "init")
+	command(t, a, "join", "test:never")
 	receiveType(t, a, "info")
-	time.Sleep(500 * time.Millisecond)
+	command(t, b, "join", "test:never")
+	receiveType(t, b, "info")
+	receiveType(t, a, "info")
 
-	command(t, a, "info", "")
-	if n := usersIn(t, receiveType(t, a, "info")); n != 1 {
-		t.Fatalf("an old client without pings must stay, got %d users", n)
+	// a keeps pinging; b never pings and is dropped after both timeouts
+	stop := time.After(300 * time.Millisecond)
+	time.Sleep(250 * time.Millisecond)
+	command(t, a, "ping", "")
+	<-stop
+	start := time.Now()
+	for {
+		m := receive(t, a)
+		if m.Type == "info" && usersIn(t, m) == 1 {
+			break
+		}
+		if time.Since(start) > 2*time.Second {
+			t.Fatal("the client that never pings was not dropped")
+		}
+	}
+}
+
+func join(t *testing.T, server *httptest.Server, key, room string) *websocket.Conn {
+	ws := dial(t, server)
+	receiveType(t, ws, "init")
+	if key != "" {
+		command(t, ws, "client", key)
+	}
+	command(t, ws, "join", room)
+	receiveType(t, ws, "info")
+	return ws
+}
+
+func TestSameTabReplacesItsOldConnection(t *testing.T) {
+	server := httptest.NewServer(websocket.Server{Handler: Handler})
+	defer server.Close()
+
+	other := join(t, server, "tab-b", "test:tab")
+	defer other.Close()
+	old := join(t, server, "tab-a", "test:tab")
+	defer old.Close()
+	receiveType(t, other, "info")
+
+	fresh := join(t, server, "tab-a", "test:tab")
+	defer fresh.Close()
+	if m := receiveType(t, old, "replaced"); m.Type != "replaced" {
+		t.Fatal("the old connection was not told")
+	}
+	if n := usersIn(t, receiveType(t, other, "info")); n != 2 {
+		t.Fatalf("expected 2 users (other + fresh), got %d", n)
+	}
+}
+
+func TestDifferentTabsStay(t *testing.T) {
+	server := httptest.NewServer(websocket.Server{Handler: Handler})
+	defer server.Close()
+
+	a := join(t, server, "tab-1", "test:tabs")
+	defer a.Close()
+	b := join(t, server, "tab-2", "test:tabs")
+	defer b.Close()
+	c := join(t, server, "", "test:tabs")
+	defer c.Close()
+	command(t, c, "info", "")
+	if n := usersIn(t, receiveType(t, c, "info")); n != 3 {
+		t.Fatalf("expected 3 users, got %d", n)
 	}
 }

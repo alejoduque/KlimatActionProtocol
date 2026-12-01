@@ -244,17 +244,39 @@
         this.retry = 1000;
         this.reconnectTimer = null;
         this.keepalive = null;
+        this.stopped = false;
+        this.tab = tabKey(false);
         var _this = this;
         // a phone that comes back to the page reconnects now, not after
         // the back-off
         document.addEventListener("visibilitychange", function () {
-            if (!document.hidden && _this.reconnectTimer) {
+            if (!document.hidden && _this.reconnectTimer && !_this.stopped) {
                 clearTimeout(_this.reconnectTimer);
                 _this.reconnectTimer = null;
                 _this.retry = 1000;
                 _this.connect();
             }
         });
+    }
+
+    // A key for this tab. It stays while the tab lives, also when the page
+    // is loaded again, so the relay can drop the old connection of the same
+    // tab (a page that was left without closing its socket). Without
+    // sessionStorage the key lives as long as the page.
+    var TAB_KEY = "klap.room.tab";
+
+    function tabKey(fresh) {
+        var key = null;
+        try {
+            key = fresh ? null : sessionStorage.getItem(TAB_KEY);
+        } catch (e) {}
+        if (!key) {
+            key = Math.random().toString(36).slice(2) + Date.now().toString(36);
+            try {
+                sessionStorage.setItem(TAB_KEY, key);
+            } catch (e) {}
+        }
+        return key;
     }
 
     // Keepalive: a ping every PING_EVERY. A relay that answers with pong is
@@ -278,6 +300,25 @@
 
     Room.prototype.connect = function () {
         var _this = this, ws;
+        if (!this.pageBound) {
+            this.pageBound = true;
+            // leave the room with the page, and come back with it (the
+            // back/forward cache of the browser can keep a page alive)
+            window.addEventListener("pagehide", function () {
+                _this.close();
+            });
+            window.addEventListener("pageshow", function (event) {
+                if (event.persisted && _this.stopped && !_this.replaced) {
+                    _this.stopped = false;
+                    _this.retry = 1000;
+                    _this.connect();
+                }
+            });
+        }
+        if (this.ws && this.ws.readyState <= WebSocket.OPEN) {
+            return;  // already connecting or open
+        }
+        this.stopped = false;
         try {
             ws = this.ws = new WebSocket(this.url);
         } catch (error) {
@@ -311,6 +352,7 @@
             }
             if (message.type === "init") {
                 _this.id = data;
+                _this.command("client", _this.tab);
                 _this.command("nick", _this.nick);
                 _this.command("join", _this.name);
                 _this.emit("status", "live");
@@ -318,6 +360,13 @@
             }
             if (message.type === "info") {
                 _this.updateUsers(JSON.parse(data).users || {});
+                return;
+            }
+            if (message.type === "replaced") {
+                // this tab is in the room again with a newer page
+                _this.replaced = true;
+                _this.stop();
+                _this.showReplaced();
                 return;
             }
             try {
@@ -333,8 +382,8 @@
             _this.emit(message.type, message.from, data);
         };
         ws.onclose = function () {
-            if (_this.ws !== ws) {
-                return;  // an older connection, already replaced
+            if (_this.ws !== ws || _this.stopped) {
+                return;  // an older connection, or we closed it
             }
             clearInterval(_this.keepalive);
             _this.id = null;
@@ -347,6 +396,52 @@
             }, _this.retry);
             _this.retry = Math.min(_this.retry * 2, 30000);
         };
+    };
+
+    // stop: no reconnect until connect() is called again
+    Room.prototype.stop = function () {
+        this.stopped = true;
+        clearInterval(this.keepalive);
+        clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = null;
+        var ws = this.ws;
+        if (ws && ws.readyState <= WebSocket.OPEN) {
+            try {
+                ws.close(1000);
+            } catch (e) {}
+        }
+        this.id = null;
+        this.updateUsers({});
+        this.emit("status", "offline");
+    };
+
+    // leave the room now: the others see us go at once
+    Room.prototype.close = function () {
+        if (this.isOpen()) {
+            this.command("leave");
+        }
+        this.stop();
+    };
+
+    Room.prototype.showReplaced = function () {
+        var _this = this, box = document.createElement("div"),
+            text = document.createElement("p"),
+            button = document.createElement("button");
+        box.className = "room-replaced";
+        box.setAttribute("role", "alert");
+        text.textContent = gettext("This space is open in another tab of this browser. Only one tab can take part.");
+        button.type = "button";
+        button.textContent = gettext("use it here");
+        button.addEventListener("click", function () {
+            box.parentNode && box.parentNode.removeChild(box);
+            _this.replaced = false;
+            _this.tab = tabKey(true);  // a tab copied with its key
+            _this.retry = 1000;
+            _this.connect();
+        });
+        box.appendChild(text);
+        box.appendChild(button);
+        document.body.appendChild(box);
     };
 
     Room.prototype.updateUsers = function (users) {

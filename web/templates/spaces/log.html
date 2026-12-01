@@ -14,7 +14,24 @@
 <div class="container space-log">
     <h2>// {% trans "History of" %} {{ space.name }}</h2>
     {% if session %}<p>{% trans "Session:" %} {{ session.title }} :: <a href="{% url "space_log" space.token %}">{% trans "the whole space" %}</a></p>{% endif %}
-    <p><a href="{{ space.get_absolute_url }}">{% trans "back to the space" %}</a></p>
+    <p><a id="log-back" href="{{ space.get_absolute_url }}" data-token="{{ space.token }}">{% trans "back to the space" %}</a></p>
+    <script>
+    // back to the same page (and its connection), not a new one
+    (function () {
+        var back = document.getElementById("log-back"), from;
+        try {
+            from = new URL(document.referrer);
+        } catch (e) {
+            return;
+        }
+        if (from.origin === location.origin && from.pathname.slice(-back.getAttribute("data-token").length) === back.getAttribute("data-token") && history.length > 1) {
+            back.addEventListener("click", function (event) {
+                event.preventDefault();
+                history.back();
+            });
+        }
+    })();
+    </script>
     <ol class="log-entries">
         {% for entry in entries %}
         <li>

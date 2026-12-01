@@ -12,9 +12,15 @@
 //
 // Keepalive: a client may send {"type":"cmd","data":"{\"action\":\"ping\"}"}.
 // The relay answers {"type":"pong"} to that client only and relays nothing.
-// After its first ping, a client that is silent for ReadTimeout is dropped,
-// so a phone that lost its network does not stay in the room as a person
-// nobody can reach. Clients that never ping keep the old behaviour.
+// A client that is silent for ReadTimeout is dropped, so a phone that lost
+// its network does not stay in the room as a person nobody can reach. Before
+// its first ping a client gets FirstPing more time (pages ping every 25 s).
+//
+// One place per tab: a client may send {"action":"client","data":KEY} with a
+// key that stays the same while its tab lives (also across reloads). When it
+// joins a room where the same key is already in, the old connection gets
+// {"type":"replaced"} and is dropped, so a page that was left without
+// closing its socket does not show the same person twice.
 package rooms
 
 import (
@@ -39,6 +45,15 @@ const (
 // every 25 seconds.
 var ReadTimeout = 70 * time.Second
 
+// FirstPing is the extra time a client has before its first ping.
+var FirstPing = 30 * time.Second
+
+// replacedDelay lets the "replaced" message reach the old connection before
+// it is closed.
+var replacedDelay = 500 * time.Millisecond
+
+const MaxClientLength = 64
+
 type Room struct {
 	Name  string           `json:"name"`
 	Users map[string]*User `json:"users"`
@@ -57,12 +72,14 @@ type Cmd struct {
 }
 
 type User struct {
-	Id   string          `json:"id"`
-	Name string          `json:"name"`
-	Room *Room           `json:"-"`
-	send chan Message    `json:"-"`
-	ws   *websocket.Conn `json:"-"`
-	once sync.Once       `json:"-"`
+	Id   string `json:"id"`
+	Name string `json:"name"`
+	// Client is the key of the tab (see "client" above), never sent out
+	Client string          `json:"-"`
+	Room   *Room           `json:"-"`
+	send   chan Message    `json:"-"`
+	ws     *websocket.Conn `json:"-"`
+	once   sync.Once       `json:"-"`
 }
 
 var (
@@ -77,10 +94,29 @@ func (r *Room) Join(u *User) {
 		if u.Room != nil {
 			u.Room.Leave(u)
 		}
+		if u.Client != "" {
+			for _, old := range r.Users {
+				if old.Client == u.Client {
+					r.replace(old)
+				}
+			}
+		}
 		u.Room = r
 		r.Users[u.Id] = u
 		r.SendInfo()
 	}
+}
+
+// replace takes an older connection of the same tab out of the room, tells
+// it why, and closes it a moment later.
+func (r *Room) replace(old *User) {
+	old.Room = nil
+	delete(r.Users, old.Id)
+	old.Send(Message{Type: "replaced"})
+	go func() {
+		time.Sleep(replacedDelay)
+		old.close()
+	}()
 }
 
 func (r *Room) Leave(u *User) {
@@ -191,6 +227,10 @@ func (u *User) handle(message Message) {
 			}
 		case "ping":
 			u.Send(Message{Type: "pong"})
+		case "client":
+			if len(cmd.Data) <= MaxClientLength {
+				u.Client = cmd.Data
+			}
 		case "nick":
 			if len(cmd.Data) > MaxNameLength {
 				return
@@ -230,6 +270,8 @@ func (u *User) reader() {
 	for {
 		if keepalive {
 			u.ws.SetReadDeadline(time.Now().Add(ReadTimeout))
+		} else {
+			u.ws.SetReadDeadline(time.Now().Add(ReadTimeout + FirstPing))
 		}
 		var message Message
 		if err := websocket.JSON.Receive(u.ws, &message); err != nil {
