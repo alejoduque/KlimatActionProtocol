@@ -917,3 +917,12 @@ msgstr "Plane ein Treffen: es kommt in die Notizen, in den Kalender dieses Raums
 
 msgid "Plan a meeting from the board: it goes on a card, in the notes, and in a calendar."
 msgstr "Plane ein Treffen von der Tafel aus: es kommt auf eine Karte, in die Notizen und in einen Kalender."
+
+msgid "That did not work."
+msgstr "Das hat nicht geklappt."
+
+msgid "write without my name"
+msgstr "ohne meinen Namen schreiben"
+
+msgid "Others see \"someone\". KLAP keeps who wrote it, only to stop abuse."
+msgstr "Andere sehen \"jemand\". KLAP behält, wer es geschrieben hat, nur gegen Missbrauch."

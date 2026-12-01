@@ -1178,3 +1178,113 @@
     padding: 2px 10px;
     cursor: pointer;
 }
+
+/* ---------------------- voices on a reason: signals, proposals, comments */
+
+.premise-signals {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 6px 0 0;
+}
+
+.premise-signals .signal {
+    font: 12px/1.4 "Courier New", Courier, monospace;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--ink);
+    border-radius: 0;
+    padding: 0 6px;
+    cursor: pointer;
+    text-transform: none;
+}
+
+.premise-signals .signal[aria-pressed="true"] {
+    background: var(--ink);
+    color: var(--paper);
+}
+
+.premise-proposal {
+    margin: 6px 0 0;
+    padding: 4px 6px;
+    border: 1px dashed var(--ink);
+    font-size: 13px;
+}
+
+.premise-proposal .proposal-objections {
+    color: var(--meta);
+}
+
+.premise-proposal .proposal-actions {
+    display: inline-flex;
+    gap: 8px;
+}
+
+.premise-comments {
+    margin: 6px 0 0;
+    font-size: 13px;
+}
+
+.premise-comments summary {
+    cursor: pointer;
+    color: var(--meta);
+}
+
+.premise-comments[data-count] summary {
+    color: var(--ink);
+}
+
+.premise-comments ul {
+    margin: 4px 0;
+    padding-left: 16px;
+}
+
+.premise-comments .comment-author {
+    color: var(--meta);
+}
+
+.comment-form {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    align-items: baseline;
+}
+
+.comment-form input[name="text"] {
+    flex: 1 1 160px;
+    font: inherit;
+    border: 1px solid var(--ink);
+    border-radius: 0;
+    padding: 1px 4px;
+}
+
+.comment-anonymous,
+.composer-anonymous {
+    font-size: 12px;
+    color: var(--meta);
+}
+
+.live-error {
+    font-size: 13px;
+    margin: 4px 0 0;
+}
+
+.comment-form label::before,
+.composer-anonymous::before {
+    content: none;
+}
+
+.comment-form input[name="text"],
+#app .comment-form input[name="text"] {
+    font-size: 13px;
+    line-height: 1.4;
+    height: auto;
+    min-height: 0;
+    margin: 0;
+}
+
+.comment-form label {
+    display: inline;
+    font-weight: normal;
+    margin: 0;
+}

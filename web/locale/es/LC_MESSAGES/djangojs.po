@@ -915,3 +915,12 @@ msgstr "Planea una reunión: va a las notas, al calendario de este espacio, y a 
 
 msgid "Plan a meeting from the board: it goes on a card, in the notes, and in a calendar."
 msgstr "Planea una reunión desde el tablero: va a una tarjeta, a las notas y a un calendario."
+
+msgid "That did not work."
+msgstr "Eso no funcionó."
+
+msgid "write without my name"
+msgstr "escribir sin mi nombre"
+
+msgid "Others see \"someone\". KLAP keeps who wrote it, only to stop abuse."
+msgstr "Los demás ven \"alguien\". KLAP guarda quién lo escribió, solo para frenar abusos."

@@ -1908,3 +1908,64 @@ msgstr "Alguien propone un cambio a tu razón en"
 
 msgid "You can take it or decline it there."
 msgstr "Allí puedes aceptarlo o rechazarlo."
+
+msgid "I agree, or I can live with it."
+msgstr "Estoy de acuerdo, o puedo vivir con ello."
+
+msgid "agree"
+msgstr "de acuerdo"
+
+msgid "I am not sure yet."
+msgstr "Todavía no estoy segura o seguro."
+
+msgid "unsure"
+msgstr "no sé"
+
+msgid "I object: this does not work for me."
+msgstr "Me opongo: esto no funciona para mí."
+
+msgid "object"
+msgstr "me opongo"
+
+msgid "proposed by"
+msgstr "propuesto por"
+
+msgid "remove this reason"
+msgstr "quitar esta razón"
+
+msgid "(moves it)"
+msgstr "(la mueve)"
+
+msgid "(made for an older text)"
+msgstr "(hecha para un texto anterior)"
+
+msgid "take it"
+msgstr "aceptar"
+
+msgid "decline"
+msgstr "rechazar"
+
+msgid "take it back"
+msgstr "retirarla"
+
+msgid "I do not object"
+msgstr "ya no me opongo"
+
+msgid "I object"
+msgstr "me opongo"
+
+msgid "a comment"
+msgstr "un comentario"
+
+msgid "without my name"
+msgstr "sin mi nombre"
+
+msgid "%(count)s objection"
+msgid_plural "%(count)s objections"
+msgstr[0] "%(count)s objeción"
+msgstr[1] "%(count)s objeciones"
+
+msgid "%(count)s comment"
+msgid_plural "%(count)s comments"
+msgstr[0] "%(count)s comentario"
+msgstr[1] "%(count)s comentarios"

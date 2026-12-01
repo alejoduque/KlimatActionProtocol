@@ -92,6 +92,50 @@
                 {% endblocktrans %}
             </div>
         {% endif %}
+
+        {# agree / unsure / object: counts only, never who #}
+        <div class="premise-signals" data-mine="{{ premise.signals.mine|default:"" }}">
+            <button type="button" class="signal" data-signal="agree" aria-pressed="{% if premise.signals.mine == "agree" %}true{% else %}false{% endif %}" title="{% trans "I agree, or I can live with it." %}">{% trans "agree" %} {{ premise.signals.agree }}</button>
+            <button type="button" class="signal" data-signal="unsure" aria-pressed="{% if premise.signals.mine == "unsure" %}true{% else %}false{% endif %}" title="{% trans "I am not sure yet." %}">{% trans "unsure" %} {{ premise.signals.unsure }}</button>
+            <button type="button" class="signal" data-signal="object" aria-pressed="{% if premise.signals.mine == "object" %}true{% else %}false{% endif %}" title="{% trans "I object: this does not work for me." %}">{% trans "object" %} {{ premise.signals.object }}</button>
+        </div>
+
+        {% for proposal in premise.proposals %}
+        <div class="premise-proposal" data-proposal="{{ proposal.id }}">
+            <strong>{% trans "proposed by" %} {{ proposal.author.name }}:</strong>
+            {% if proposal.kind == "remove" %}{% trans "remove this reason" %}
+            {% else %}{% if proposal.label %}[{{ proposal.label }}] {% endif %}{% if proposal.text %}&laquo;{{ proposal.text }}&raquo;{% endif %}{% if proposal.moves %} {% trans "(moves it)" %}{% endif %}{% endif %}
+            {% if proposal.stale %}<em>{% trans "(made for an older text)" %}</em>{% endif %}
+            {% if proposal.objections %}<span class="proposal-objections">{% blocktrans count proposal.objections as count %}{{ count }} objection{% plural %}{{ count }} objections{% endblocktrans %}</span>{% endif %}
+            <span class="proposal-actions">
+            {% if proposal.mayDecide %}
+                <button type="button" class="link" data-decide="1">{% trans "take it" %}</button>
+                <button type="button" class="link" data-decide="0">{% trans "decline" %}</button>
+            {% elif proposal.mine %}
+                <button type="button" class="link" data-withdraw="1">{% trans "take it back" %}</button>
+            {% else %}
+                <button type="button" class="link" data-object="{% if proposal.objected %}0{% else %}1{% endif %}">{% if proposal.objected %}{% trans "I do not object" %}{% else %}{% trans "I object" %}{% endif %}</button>
+            {% endif %}
+            </span>
+        </div>
+        {% endfor %}
+
+        <details class="premise-comments"{% if premise.comments %} data-count="{{ premise.comments|length }}"{% endif %}>
+            <summary>{% blocktrans count premise.comments|length as count %}{{ count }} comment{% plural %}{{ count }} comments{% endblocktrans %}</summary>
+            <ul>
+            {% for comment in premise.comments %}
+                <li data-comment="{{ comment.id }}">{{ comment.text|urlize|linebreaksbr }} <span class="comment-author">&mdash; {{ comment.author.name }}</span>
+                {% if comment.mine or premise.may_edit %}<button type="button" class="link" data-uncomment="{{ comment.id }}">{% trans "remove" %}</button>{% endif %}</li>
+            {% endfor %}
+            </ul>
+            {% if user.is_authenticated %}
+            <form class="comment-form">
+                <input name="text" maxlength="1000" required placeholder="{% trans "a comment" %}" aria-label="{% trans "a comment" %}">
+                <label class="comment-anonymous"><input type="checkbox" name="anonymous"> {% trans "without my name" %}</label>
+                <button type="submit" class="link">{% trans "send" %}</button>
+            </form>
+            {% endif %}
+        </details>
     </div>
 
     {% if user.is_authenticated %}

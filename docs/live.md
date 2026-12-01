@@ -77,6 +77,30 @@ part.
 Without JavaScript the claim page is the normal tree, and
 `/<claim>/premises/new?form=1` is the old form.
 
+## Comments, signals, proposals
+
+- **Comments.** Under each reason, "N comments" opens a short thread. A
+  comment does not count in the score. "without my name" shows "someone".
+- **agree / unsure / object.** Three quiet signals on each reason, like in
+  a consent round: "I can live with it", "I am not sure", "this does not
+  work for me". The page shows how many, never who. They do not change the
+  score or the supporters.
+- **Proposals.** Only the author of a reason (or the owner of the claim, or
+  the staff) changes its words. In the notes of a space, anyone else who
+  changes a reason makes a proposal: it shows under the reason, with "take
+  it" / "decline" for the author and "I object" for the others. A proposal
+  made in a space is taken by itself after 24 hours
+  (`PROPOSAL_QUIET_HOURS`) when nobody objected and the reason did not
+  change meanwhile; proposals to remove a reason, and proposals on reasons
+  written on the map, always wait for the author.
+- **History.** Each change of a reason is kept (`PremiseRevision`); an
+  older version can be brought back. A reason with answers under it cannot
+  be removed: its answers would be lost.
+- **Without my name.** A reason, comment or proposal can be written as
+  "someone". KLAP keeps who wrote it for that person, the owner of the
+  claim, the keepers of the space and the staff, only to stop abuse. It is
+  not on the profile, in the news or in notifications.
+
 ## How it is built
 
 ```

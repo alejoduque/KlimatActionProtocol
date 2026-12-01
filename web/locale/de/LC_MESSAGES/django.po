@@ -1960,3 +1960,64 @@ msgstr "Jemand schlägt eine Änderung deines Grundes vor in"
 
 msgid "You can take it or decline it there."
 msgstr "Dort kannst du ihn annehmen oder ablehnen."
+
+msgid "I agree, or I can live with it."
+msgstr "Ich stimme zu, oder ich kann damit leben."
+
+msgid "agree"
+msgstr "einverstanden"
+
+msgid "I am not sure yet."
+msgstr "Ich bin noch nicht sicher."
+
+msgid "unsure"
+msgstr "unsicher"
+
+msgid "I object: this does not work for me."
+msgstr "Ich widerspreche: das geht für mich nicht."
+
+msgid "object"
+msgstr "Einwand"
+
+msgid "proposed by"
+msgstr "vorgeschlagen von"
+
+msgid "remove this reason"
+msgstr "diesen Grund entfernen"
+
+msgid "(moves it)"
+msgstr "(verschiebt ihn)"
+
+msgid "(made for an older text)"
+msgstr "(für einen älteren Text gemacht)"
+
+msgid "take it"
+msgstr "annehmen"
+
+msgid "decline"
+msgstr "ablehnen"
+
+msgid "take it back"
+msgstr "zurückziehen"
+
+msgid "I do not object"
+msgstr "kein Einwand mehr"
+
+msgid "I object"
+msgstr "ich widerspreche"
+
+msgid "a comment"
+msgstr "ein Kommentar"
+
+msgid "without my name"
+msgstr "ohne meinen Namen"
+
+msgid "%(count)s objection"
+msgid_plural "%(count)s objections"
+msgstr[0] "%(count)s Einwand"
+msgstr[1] "%(count)s Einwände"
+
+msgid "%(count)s comment"
+msgid_plural "%(count)s comments"
+msgstr[0] "%(count)s Kommentar"
+msgstr[1] "%(count)s Kommentare"

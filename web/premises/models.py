@@ -602,7 +602,7 @@ class Premise(DeletePreventionMixin, models.Model):
                 'absolute_url': self.related_argument.get_absolute_url()
             }
 
-        return {
+        bundle = {
             'id': self.id,
             'children': children,
             'supported_by_authenticated_user': supported,
@@ -628,7 +628,11 @@ class Premise(DeletePreventionMixin, models.Model):
             'related_argument': related_argument,
             'anchor': self.anchor(),
             'has_tbt': bool(self.tbt),
+            'version': self.version,
         }
+        from premises.outline import extras  # comments, signals, proposals
+        bundle.update(extras(self, authenticated_user))
+        return bundle
 
     def anchor(self):
         if self.anchor_start is None:

@@ -171,6 +171,7 @@
         }, this);
         this.drafts = {};
         this.ghosts = {};
+        this.openComments = {};
         this.composer = null;
         this.name = storage("klap.live.name") || storage("klap.assembly.name") ||
             "guest-" + Math.floor(100 + Math.random() * 900);
@@ -556,6 +557,12 @@
                         if (selected && document.getElementById(selected)) {
                             _this.navigator.select($("#" + selected));
                         }
+                        Object.keys(_this.openComments).forEach(function (id) {
+                            var details = document.querySelector("#premise-" + id + " > .tree-node details.premise-comments");
+                            if (details) {
+                                details.open = true;
+                            }
+                        });
                         _this.timeline.render();
                         _this.relayout();
                         resolve();
@@ -567,6 +574,33 @@
         refreshSoon: function () {
             clearTimeout(this.refreshTimer);
             this.refreshTimer = setTimeout(this.refresh.bind(this), 200);
+        },
+
+        // an action on a reason (premises/actions.py), then the map again
+        reasonAction: function (action, id, data, element) {
+            var _this = this, node = element.closest(".tree-node"),
+                url = this.config.actionUrl.replace("{action}", action).replace("{id}", id);
+            return fetch(url, {
+                method: "POST",
+                credentials: "same-origin",
+                headers: {"Content-Type": "application/json",
+                          "X-CSRFToken": this.config.csrfToken},
+                body: JSON.stringify(data)
+            }).then(function (response) {
+                return response.json().then(function (body) {
+                    if (!response.ok) {
+                        throw new Error(body.error || gettext("That did not work."));
+                    }
+                    return _this.changed(_this.keyOf(element));
+                });
+            }).catch(function (error) {
+                if (node) {
+                    var note = node.querySelector(".live-error") ||
+                        node.appendChild(el("p", "live-error"));
+                    note.setAttribute("role", "alert");
+                    note.textContent = error.message;
+                }
+            });
         },
 
         // tell the others that the map changed, then show it here
@@ -715,6 +749,50 @@
                 event.preventDefault();
                 _this.sendReport(this);
             });
+
+            // agree / unsure / object; the same button again takes it back
+            $(app).on("click", ".premise-signals .signal", function () {
+                var pressed = this.getAttribute("aria-pressed") === "true";
+                _this.reasonAction("signal", _this.keyOf(this), {
+                    kind: pressed ? null : this.getAttribute("data-signal")
+                }, this);
+            });
+            // proposals: take, decline, take back, object
+            $(app).on("click", ".premise-proposal button", function () {
+                var id = this.closest(".premise-proposal").getAttribute("data-proposal");
+                if (this.hasAttribute("data-decide")) {
+                    _this.reasonAction("decide", id, {accept: this.getAttribute("data-decide") === "1"}, this);
+                } else if (this.hasAttribute("data-withdraw")) {
+                    _this.reasonAction("withdraw", id, {}, this);
+                } else {
+                    _this.reasonAction("object", id, {on: this.getAttribute("data-object") === "1"}, this);
+                }
+            });
+            // comments
+            $(app).on("submit", "form.comment-form", function (event) {
+                event.preventDefault();
+                var form = this;
+                _this.reasonAction("comment", _this.keyOf(form), {
+                    text: form.elements.text.value,
+                    anonymous: form.elements.anonymous.checked
+                }, form);
+            });
+            $(app).on("click", "[data-uncomment]", function () {
+                _this.reasonAction("uncomment", this.getAttribute("data-uncomment"), {}, this);
+            });
+            // "toggle" does not bubble: listened to on the way down
+            app.addEventListener("toggle", function (event) {
+                var details = event.target;
+                if (!details.matches || !details.matches("details.premise-comments")) {
+                    return;
+                }
+                var id = _this.keyOf(details);
+                if (details.open) {
+                    _this.openComments[id] = true;
+                } else {
+                    delete _this.openComments[id];
+                }
+            }, true);
         },
 
         // ---------------------------------------- explanations and prompt
@@ -1072,6 +1150,14 @@
                 composer.related = null;
             });
 
+            var nameless = el("label", "composer-anonymous");
+            composer.anonymous = el("input");
+            composer.anonymous.type = "checkbox";
+            nameless.appendChild(composer.anonymous);
+            nameless.appendChild(document.createTextNode(" " + gettext("write without my name")));
+            nameless.title = gettext("Others see \"someone\". KLAP keeps who wrote it, only to stop abuse.");
+            node.appendChild(nameless);
+
             var foot = el("div", "composer-foot");
             foot.appendChild(el("span", "composer-keys live-aid", gettext("Enter adds :: Escape closes")));
             composer.counter = el("span", "composer-counter");
@@ -1208,6 +1294,7 @@
                     tbt: composer.recorder.recording(),
                     sources: composer.sources.value,
                     related_argument: composer.related,
+                    anonymous: composer.anonymous.checked,
                     name: this.name
                 })
             }).then(function (response) {

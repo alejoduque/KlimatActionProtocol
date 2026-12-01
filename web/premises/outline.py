@@ -157,3 +157,14 @@ def proposal_data(proposal, premise, viewer, keeper):
         "stale": proposal.base_version != premise.version,
         "mayDecide": may_edit(premise, viewer, keeper),
     }
+
+
+def extras(premise, viewer=None):
+    """Comments, signals and proposals of one reason, for the claim map."""
+    keeper = is_keeper(premise.argument, viewer)
+    proposals = list(Proposal.objects.filter(premise=premise,
+                                             status=PROPOSAL_PENDING)
+                     .select_related("by").prefetch_related("objectors"))
+    data = reason_data(premise, 0, viewer, keeper, proposals, 0, False)
+    return {"comments": data["comments"], "signals": data["signals"],
+            "proposals": data["proposals"], "may_edit": data["mayEdit"]}

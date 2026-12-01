@@ -130,6 +130,8 @@ class ContentionDetailView(DetailView):
                 .replace("/0/", "/{id}/"),
             "textUrl": reverse("premise_text", args=[slug, 0])
                 .replace("/0/", "/{id}/"),
+            "actionUrl": reverse("reason_action_on", args=[slug, "act", 0])
+                .replace("/act/0", "/{action}/{id}"),
             "searchUrl": reverse("contentions_search"),
             "csrfToken": get_token(self.request),
             "instruments": [{"type": premise_type,
