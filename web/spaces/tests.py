@@ -16,6 +16,7 @@ from django.utils.timezone import now
 
 from profiles.models import Profile
 from spaces import anarlog, categorize, filetypes
+from spaces.board import board_svg
 from spaces.models import (ChatMessage, Item, LogEntry, PadRevision, Session,
                            Space, render_markdown)
 
@@ -468,10 +469,28 @@ class PadTest(SpaceTestCase):
         super(PadTest, self).setUp()
         self.session = Session.objects.create(space=self.space, title="s")
 
-    def save(self, text, state="AQID"):
+    def save(self, text, state="AQID", board=None):
+        data = {"text": text, "state": state}
+        if board is not None:
+            data["board"] = board
         return self.result(self.client.post(
-            self.url("space_pad", self.session.pk),
-            {"text": text, "state": state}))
+            self.url("space_pad", self.session.pk), data))
+
+    def test_a_change_of_the_board_alone_is_saved(self):
+        self.save(u"one")
+        PadRevision.objects.update(created_at=now() - timedelta(minutes=1))
+        board = json.dumps({"cards": {"a": {"kind": "note", "text": "x",
+                                            "x": 0, "y": 0}}, "shapes": {}})
+        self.assertTrue(self.save(u"one", board=board)["saved"])
+        self.assertEqual(self.session.pad_revisions.first().board, board)
+        PadRevision.objects.update(created_at=now() - timedelta(minutes=1))
+        self.assertFalse(self.save(u"one", board=board)["saved"])
+
+    def test_a_board_that_is_not_json_is_refused(self):
+        response = self.client.post(self.url("space_pad", self.session.pk), {
+            "text": u"one", "state": "AQID", "board": "<svg>"})
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(self.session.pad_revisions.count(), 0)
 
     def test_round_trip(self):
         self.assertTrue(self.save(u"notas")["saved"])
@@ -805,6 +824,82 @@ class ArchiveTest(SpaceTestCase):
         archive = self.open_zip(self.client.get(
             self.url("space_session_zip", self.session["id"])))
         self.assertFalse(any("/files/" in name for name in archive.namelist()))
+
+
+class BoardTest(SpaceTestCase):
+    def board(self, cards=None, shapes=None):
+        return json.dumps({"cards": cards or {}, "shapes": shapes or {}})
+
+    def test_empty_board_is_nothing(self):
+        self.assertEqual(board_svg(""), u"")
+        self.assertEqual(board_svg(self.board()), u"")
+        self.assertEqual(board_svg("not json"), u"")
+        self.assertEqual(board_svg("[1, 2]"), u"")
+
+    def test_words_are_escaped_and_bad_numbers_dropped(self):
+        svg = board_svg(self.board(
+            cards={"a": {"kind": "note", "text": u"<script>alert(1)</script>",
+                         "x": 10, "y": 10},
+                   "b": {"kind": "note", "text": "lost", "x": "NaN", "y": 0},
+                   "c": {"kind": "note", "text": "big", "x": 1e9, "y": 0}},
+            shapes={"s": {"tool": "text", "pts": [0, 0],
+                          "text": u'"><g onload="x">'},
+                    "t": {"tool": "line", "pts": [0, 0, "x", 1]},
+                    "u": {"tool": "box", "pts": [0, 0, 40, 40],
+                          "onclick": "x"}}))
+        self.assertTrue(svg.startswith(u"<svg"))
+        self.assertNotIn(u"<script", svg)
+        self.assertIn(u"&lt;script&gt;", svg)
+        self.assertNotIn(u"onload", svg.replace(u"onload=&quot;", u""))
+        self.assertNotIn(u"onclick", svg)
+        self.assertNotIn(u">lost<", svg)
+        self.assertNotIn(u">big<", svg)
+        self.assertEqual(svg.count(u"<rect"), 3)  # the paper, a card, a box
+
+    def test_document_cards_take_their_title_and_line_from_the_space(self):
+        item = Item.objects.create(space=self.space, kind="text",
+                                   title=u"Real title", relation="but")
+        svg = board_svg(self.board(
+            cards={"a": {"kind": "doc", "item": item.pk, "title": "old",
+                         "x": 0, "y": 0},
+                   "b": {"kind": "note", "text": "idea", "x": 400, "y": 0}},
+            shapes={"s": {"tool": "arrow", "pts": [0, 0, 1, 1], "from": "a",
+                          "to": "b", "rel": "but"}}), {item.pk: item})
+        self.assertIn(u"Real title", svg)
+        self.assertNotIn(u">old<", svg)
+        self.assertIn(u'marker-end="url(#board-head)"', svg)
+        self.assertIn(u'stroke-width="5"', svg)  # the double line of "but"
+
+    def test_zip_and_print_have_the_board(self):
+        session = Session.objects.create(space=self.space, title=u"Board day")
+        PadRevision.objects.create(
+            session=session, state=b"x", text=u"but: no",
+            board=self.board(cards={"a": {"kind": "note", "text": u"idea <1>",
+                                          "x": 0, "y": 0}}))
+        import io
+        import zipfile
+        response = self.client.get(self.url("space_session_zip", session.pk))
+        archive = zipfile.ZipFile(io.BytesIO(b"".join(
+            response.streaming_content)))
+        root = archive.namelist()[0].split("/")[0]
+        self.assertIn(u"idea &lt;1&gt;", archive.read(
+            root + "/board.svg").decode("utf-8"))
+        self.assertIn(u"](board.svg)", archive.read(
+            root + "/session.md").decode("utf-8"))
+
+        page = self.client.get(self.url("space_session_print", session.pk))
+        self.assertEqual(page.status_code, 200)
+        self.assertIn(u"idea &lt;1&gt;", page.content.decode("utf-8"))
+        self.assertIn(u"but: no", page.content.decode("utf-8"))
+        self.assertIn('name="robots" content="noindex, nofollow"', page.content)
+        self.assertNotIn(self.token, page.content)
+        self.assertNotIn(u"](board.svg)", page.content.decode("utf-8"))
+
+    def test_print_needs_the_link(self):
+        session = Session.objects.create(space=self.space, title=u"x")
+        url = self.url("space_session_print", session.pk)
+        self.assertEqual(self.client.get(
+            url.replace(self.token, "A" * 22)).status_code, 404)
 
 
 class GroupTest(SpaceTestCase):

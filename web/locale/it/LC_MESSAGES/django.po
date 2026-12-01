@@ -1842,3 +1842,48 @@ msgstr "Nessun link è stato condiviso."
 
 msgid "Removed"
 msgstr "Rimossi"
+
+msgid "notes or board"
+msgstr "note o lavagna"
+
+msgid "The notes: one text that everyone writes at once."
+msgstr "Le note: un solo testo che tutti scrivono insieme."
+
+msgid "board"
+msgstr "lavagna"
+
+msgid "The board: put documents and ideas on it and connect them with arrows."
+msgstr "La lavagna: mettici documenti e idee e collegali con frecce."
+
+msgid "Bringing a version back changes the notes only, not the board."
+msgstr "Riportare una versione cambia solo le note, non la lavagna."
+
+msgid "The board belongs to a session, like the notes. Start a session first."
+msgstr "La lavagna appartiene a una sessione, come le note. Prima inizia una sessione."
+
+msgid "tools of the board"
+msgstr "strumenti della lavagna"
+
+msgid "answer in the notes"
+msgstr "rispondi nelle note"
+
+msgid "The session as a page to print, with the board as a drawing. Save it as PDF from the print window."
+msgstr "La sessione come pagina da stampare, con la lavagna come disegno. Salvala come PDF dalla finestra di stampa."
+
+msgid "PDF"
+msgstr "PDF"
+
+msgid "save as PDF"
+msgstr "salva come PDF"
+
+msgid "In the print window, choose \"Save as PDF\" as the printer."
+msgstr "Nella finestra di stampa, scegli \"Salva come PDF\" come stampante."
+
+msgid "Board"
+msgstr "Lavagna"
+
+msgid "from the notes"
+msgstr "dalle note"
+
+msgid "The board is too big."
+msgstr "La lavagna è troppo grande."

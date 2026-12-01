@@ -722,3 +722,174 @@ msgstr "oder beginne: %(title)s"
 
 msgid "title of a new session"
 msgstr "Titel einer neuen Sitzung"
+
+msgid "This space is open in another tab of this browser. Only one tab can take part."
+msgstr "Dieser Raum ist in einem anderen Tab dieses Browsers offen. Nur ein Tab kann teilnehmen."
+
+msgid "use it here"
+msgstr "hier nutzen"
+
+msgid "write what this meeting is for"
+msgstr "schreibe, wofür dieses Treffen ist"
+
+msgid "give a reason for it"
+msgstr "nenne einen Grund"
+
+msgid "nobody wrote a \"but\" yet. What speaks against it?"
+msgstr "noch niemand hat ein \"aber\" geschrieben. Was spricht dagegen?"
+
+msgid "\"%(title)s\" has no role yet: what does it do for the notes?"
+msgstr "\"%(title)s\" hat noch keine Rolle: was tut es für die Notizen?"
+
+msgid "a question is open: who answers it?"
+msgstr "eine Frage ist offen: wer beantwortet sie?"
+
+msgid "sum up what you agree on"
+msgstr "fasse zusammen, worin ihr euch einig seid"
+
+msgid "connect the documents on the board"
+msgstr "verbinde die Dokumente auf der Tafel"
+
+msgid "ask someone who has not written yet"
+msgstr "frag jemanden, der noch nicht geschrieben hat"
+
+msgid "because"
+msgstr "weil"
+
+msgid "but"
+msgstr "aber"
+
+msgid "on the contrary"
+msgstr "im Gegenteil"
+
+msgid "what do we mean by"
+msgstr "was meinen wir mit"
+
+msgid "we agree on"
+msgstr "wir sind uns einig über"
+
+msgid "Select a word in the notes first. Then ask what it means."
+msgstr "Wähle zuerst ein Wort in den Notizen. Dann frag, was es bedeutet."
+
+msgid "next"
+msgstr "weiter"
+
+msgid "write"
+msgstr "schreiben"
+
+msgid "open it"
+msgstr "öffnen"
+
+msgid "answer"
+msgstr "antworten"
+
+msgid "open the board"
+msgstr "Tafel öffnen"
+
+msgid "not now"
+msgstr "nicht jetzt"
+
+msgid "Hide this suggestion for this session, in this browser."
+msgstr "Diesen Vorschlag für diese Sitzung verbergen, in diesem Browser."
+
+msgid "the board of this session"
+msgstr "die Tafel dieser Sitzung"
+
+msgid "move"
+msgstr "bewegen"
+
+msgid "Move cards and the board. Click a line to choose it. (V)"
+msgstr "Bewege Karten und die Tafel. Klicke eine Linie an, um sie zu wählen. (V)"
+
+msgid "arrow"
+msgstr "Pfeil"
+
+msgid "Draw an arrow from one card to another. Choose first what it says. (A)"
+msgstr "Zeichne einen Pfeil von einer Karte zur anderen. Wähle zuerst, was er sagt. (A)"
+
+msgid "line"
+msgstr "Linie"
+
+msgid "Draw a thin line by hand. (L)"
+msgstr "Zeichne eine dünne Linie von Hand. (L)"
+
+msgid "box"
+msgstr "Rahmen"
+
+msgid "Draw a box around ideas that belong together. (B)"
+msgstr "Zeichne einen Rahmen um Ideen, die zusammengehören. (B)"
+
+msgid "Write a few words on the board. (T)"
+msgstr "Schreibe ein paar Wörter auf die Tafel. (T)"
+
+msgid "erase"
+msgstr "löschen"
+
+msgid "Click or drag over what you want to take away. (E)"
+msgstr "Klicke oder ziehe über das, was du wegnehmen willst. (E)"
+
+msgid "card"
+msgstr "Karte"
+
+msgid "A card with words. With text selected in the notes, the card takes it."
+msgstr "Eine Karte mit Wörtern. Mit markiertem Text in den Notizen nimmt die Karte ihn."
+
+msgid "documents"
+msgstr "Dokumente"
+
+msgid "Put the documents of this session on the board."
+msgstr "Lege die Dokumente dieser Sitzung auf die Tafel."
+
+msgid "undo"
+msgstr "rückgängig"
+
+msgid "Take back your last change on the board. (Ctrl+Z)"
+msgstr "Nimm deine letzte Änderung auf der Tafel zurück. (Strg+Z)"
+
+msgid "redo"
+msgstr "wiederholen"
+
+msgid "Do it again. (Ctrl+Shift+Z)"
+msgstr "Mach es noch einmal. (Strg+Umschalt+Z)"
+
+msgid "fit"
+msgstr "einpassen"
+
+msgid "smaller"
+msgstr "kleiner"
+
+msgid "bigger"
+msgstr "größer"
+
+msgid "back to 100%"
+msgstr "zurück auf 100%"
+
+msgid "Show all of the board."
+msgstr "Zeigt die ganze Tafel."
+
+msgid "what the arrow says"
+msgstr "was der Pfeil sagt"
+
+msgid "only a link, no reason"
+msgstr "nur ein Link, kein Grund"
+
+msgid "The board is empty. Put documents and cards here, and connect them with arrows: \"+ documents\", \"+ card\", or drag a document from the list."
+msgstr "Die Tafel ist leer. Lege Dokumente und Karten hierher und verbinde sie mit Pfeilen: \"+ Dokumente\", \"+ Karte\", oder ziehe ein Dokument aus der Liste."
+
+msgid "Click to open the document."
+msgstr "Klicken öffnet das Dokument."
+
+msgid "from the notes"
+msgstr "aus den Notizen"
+
+msgid "Double-click to change the words."
+msgstr "Doppelklick ändert die Wörter."
+
+msgid "All documents of this session are on the board."
+msgstr "Alle Dokumente dieser Sitzung sind schon auf der Tafel."
+
+msgid "the words; Ctrl+Enter or a click outside keeps them, Escape cancels"
+msgstr "die Wörter; Strg+Enter oder ein Klick daneben behält sie, Escape bricht ab"
+
+msgid "a few words"
+msgstr "ein paar Wörter"

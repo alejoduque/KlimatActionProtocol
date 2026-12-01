@@ -34,7 +34,28 @@ There are no accounts. Whoever has the link is in the group. Make one at
   session. Each document that someone adds to the open session (a file, a
   text, a link in the chat) gets a line `- [title](#doc-ID)` at the end; a
   click in such a line opens the document. "older versions" shows what was
-  saved, and can bring a version back as a new edit.
+  saved, and can bring a version back as a new edit (the notes only, not the
+  board).
+- **What to do next.** Above the notes are the buttons of the claim map:
+  because, but, however, and so, on the contrary, in other words, what do we
+  mean by, what if. Each one has the help text of the claim map, and starts a
+  new line with its word ("but: "). "what do we mean by" takes the word that
+  is selected in the notes. Under the buttons, one line suggests a next step
+  from what the notes have now: write what the meeting is for, give a reason,
+  write a "but", give a document a role, answer an open question, sum up
+  after 45 minutes ("we agree on: "), connect the documents on the board, ask
+  someone who has not written yet. "not now" hides a suggestion for the
+  session, in that browser.
+- **The board.** "notes | board" shows the board of the session instead of
+  the notes. Put documents on it ("+ documents", or drag one from the list)
+  and cards with words ("+ card"; with text selected in the notes, the card
+  takes it). Then connect them: "arrow" draws from one card to another and
+  says what the arrow is, with the reason types of the claim map, in their
+  lines; "line" draws a hairline by hand; "box" draws a frame; "text" writes
+  words; "erase" takes away. "move" moves cards and the board; the wheel or
+  two fingers zoom; "fit" shows everything. Everyone sees the board at once,
+  like the notes, and it is saved with them. Undo takes back only your own
+  changes.
 - **Documents.** Files, screenshots, PDFs, links, texts and meeting summaries,
   as nodes of the notes, like reasons of a claim: each says what it does for
   the notes with the reason types of the claim map (because, but, however, and
@@ -55,7 +76,11 @@ There are no accounts. Whoever has the link is in the group. Make one at
   addresses of KLAP in it (they carry the token). "download .zip" gives the
   session as a folder: `session.md` whose links open the files and texts next
   to it, `links.md` with every address shared (who, when, chat or documents),
-  `files/` and `texts/`. "download all (.zip)" has every session of the space.
+  `files/` and `texts/`, and `board.svg` (the drawing of the board).
+  "download all (.zip)" has every session of the space. "PDF" opens the
+  session as a page to print, with the board as a drawing on a page of its
+  own; choose "Save as PDF" in the print window. The page has no addresses of
+  KLAP in it.
 - **Planned meetings.** Plan a meeting (title, date, time, length). Each has
   "Google Calendar" (the event filled in; save it there) and ".ics" for other
   calendars. The calendar of the space (`.../calendar.ics`) can be followed in
@@ -126,12 +151,19 @@ anarlog (on a computer) ── HTTPS, signed ─► Django (optional)
 ```
 
 - `web/spaces/` is the Django app. `static/js/assembly/space.js` is the page.
-- The relay is the one of the live map (`realtime/`) and it did not change. The
+- The relay is the one of the live map (`realtime/`). The
   room name has the secret token, so a new link is also a new room.
 - `static/js/assembly/pad.js` merges the notes in the browsers with
   [Yjs](https://github.com/yjs/yjs) (`static/js/lib/`; the build command is at
   the top of that file). The server cannot merge: one browser sends it the
   merged state after 30 seconds without edits.
+- `static/js/assembly/board.js` is the board. It lives in the same Yjs doc as
+  the notes (the maps `board-cards` and `board-shapes`), so it goes, is
+  repaired and is saved with them. The browser also sends the board as JSON
+  (`PadRevision.board`); `web/spaces/board.py` makes the SVG of the .zip and
+  the print page from that JSON, never from SVG sent by a browser.
+- `static/js/assembly/moves.js` is the row of buttons and the next step above
+  the notes.
 
 ## Install on the server
 

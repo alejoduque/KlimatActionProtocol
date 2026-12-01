@@ -1797,3 +1797,48 @@ msgstr "No se compartió ningún enlace."
 
 msgid "Removed"
 msgstr "Quitados"
+
+msgid "notes or board"
+msgstr "notas o tablero"
+
+msgid "The notes: one text that everyone writes at once."
+msgstr "Las notas: un solo texto que todos escriben a la vez."
+
+msgid "board"
+msgstr "tablero"
+
+msgid "The board: put documents and ideas on it and connect them with arrows."
+msgstr "El tablero: pon documentos e ideas en él y conéctalos con flechas."
+
+msgid "Bringing a version back changes the notes only, not the board."
+msgstr "Volver a una versión cambia solo las notas, no el tablero."
+
+msgid "The board belongs to a session, like the notes. Start a session first."
+msgstr "El tablero pertenece a una sesión, como las notas. Primero empieza una sesión."
+
+msgid "tools of the board"
+msgstr "herramientas del tablero"
+
+msgid "answer in the notes"
+msgstr "responder en las notas"
+
+msgid "The session as a page to print, with the board as a drawing. Save it as PDF from the print window."
+msgstr "La sesión como página para imprimir, con el tablero como dibujo. Guárdala como PDF desde la ventana de impresión."
+
+msgid "PDF"
+msgstr "PDF"
+
+msgid "save as PDF"
+msgstr "guardar como PDF"
+
+msgid "In the print window, choose \"Save as PDF\" as the printer."
+msgstr "En la ventana de impresión, elige \"Guardar como PDF\" como impresora."
+
+msgid "Board"
+msgstr "Tablero"
+
+msgid "from the notes"
+msgstr "de las notas"
+
+msgid "The board is too big."
+msgstr "El tablero es demasiado grande."

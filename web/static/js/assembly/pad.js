@@ -34,6 +34,16 @@
         return bytes;
     }
 
+    // the board as plain JSON for the server ("" when there is none)
+    function boardJSON(doc) {
+        var cards = doc.getMap("board-cards").toJSON(),
+            shapes = doc.getMap("board-shapes").toJSON();
+        if (!Object.keys(cards).length && !Object.keys(shapes).length) {
+            return "";
+        }
+        return JSON.stringify({cards: cards, shapes: shapes});
+    }
+
     function isLowSurrogate(text, index) {
         var code = text.charCodeAt(index);
         return code >= 0xDC00 && code <= 0xDFFF;
@@ -170,6 +180,11 @@
 
             var doc = this.doc = new Y.Doc(),
                 text = this.text = doc.getText("notes");
+            // the board (board.js) lives in the same doc: it goes and is
+            // saved with the notes
+            if (this.options.onDoc) {
+                this.options.onDoc(doc, session);
+            }
             text.observe(function (event, transaction) {
                 if (transaction.origin !== LOCAL) {
                     _this.applyToTextarea(event.delta);
@@ -180,6 +195,7 @@
                     _this.send(update);
                 }
                 _this.markDirty();
+                _this.changed();
             });
 
             return fetch(this.options.url(session), {credentials: "same-origin"})
@@ -198,6 +214,7 @@
                     _this.render();
                     _this.textarea.disabled = false;
                     _this.status(gettext("saved"));
+                    _this.changed();
                     (_this.waiting || []).splice(0).forEach(function (line) {
                         _this.appendLine(session, line);
                     });
@@ -210,11 +227,26 @@
                 });
         },
 
+        // options.onChange(), at most a few times a second
+        changed: function () {
+            var _this = this;
+            if (!this.options.onChange || this.changeTimer) {
+                return;
+            }
+            this.changeTimer = setTimeout(function () {
+                _this.changeTimer = null;
+                _this.options.onChange();
+            }, 300);
+        },
+
         close: function () {
             clearTimeout(this.quietTimer);
             clearTimeout(this.latestTimer);
             this.latestTimer = null;
             if (this.doc) {
+                if (this.options.onDoc) {
+                    this.options.onDoc(null, null);
+                }
                 this.doc.destroy();
             }
             this.doc = this.text = null;
@@ -297,6 +329,28 @@
                 textarea.setSelectionRange(start, end);
             }
             return true;
+        },
+
+        // a new line with value: here when the caret is at the start of an
+        // empty line, otherwise under the line of the caret
+        insertLine: function (value) {
+            var textarea = this.textarea;
+            if (textarea.disabled) {
+                return;
+            }
+            var text = textarea.value, at = textarea.selectionEnd,
+                lineStart = text.lastIndexOf("\n", at - 1) + 1,
+                lineEnd = text.indexOf("\n", at);
+            if (lineEnd === -1) {
+                lineEnd = text.length;
+            }
+            if (text.slice(lineStart, lineEnd).trim()) {
+                textarea.setRangeText("\n" + value, lineEnd, lineEnd, "end");
+            } else {
+                textarea.setRangeText(value, at, at, "end");
+            }
+            this.fromTextarea();
+            textarea.focus();
         },
 
         insertAtCaret: function (value) {
@@ -413,6 +467,7 @@
             data.append("csrfmiddlewaretoken", this.options.csrfToken);
             data.append("text", this.text.toString());
             data.append("state", toBase64(Y.encodeStateAsUpdate(this.doc)));
+            data.append("board", boardJSON(this.doc));
             return data;
         },
 
@@ -462,4 +517,5 @@
     assembly.Pad = Pad;
     assembly.Pad.difference = difference;
     assembly.Pad.moveCaret = moveCaret;
+    assembly.Pad.LOCAL = LOCAL;
 })(window.arguman = window.arguman || {});

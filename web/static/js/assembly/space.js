@@ -84,6 +84,7 @@
         this.named = !!config.named;  // false: asked for a name before the chat
         this.state = {sessions: [], categories: [], current: null};
         this.sessionId = null;
+        this.itemCache = {};
         this.lastMessage = 0;
         this.uploads = [];
         this.activeUploads = 0;
@@ -136,6 +137,57 @@
                 },
                 onStatus: function (text) {
                     $("pad-status").textContent = text;
+                },
+                onChange: function () {
+                    _this.updateMoves();
+                },
+                onDoc: function (doc, session) {
+                    _this.board.attach(doc, session);
+                }
+            });
+            this.board = new assembly.Board({
+                element: $("board"), tools: $("board-tools"),
+                relations: config.relations,
+                item: function (id) {
+                    return _this.itemCache[id] || null;
+                },
+                sessionDocs: function () {
+                    return _this.sessionDocs();
+                },
+                openItem: function (id) {
+                    _this.showPane("library");
+                    _this.openItem(id);
+                },
+                notify: function (text) {
+                    _this.notify(text);
+                },
+                name: function () {
+                    return _this.name || "";
+                },
+                selectedNotes: function () {
+                    var text = _this.notesSelection || "";
+                    _this.notesSelection = "";
+                    return text;
+                },
+                onChange: function () {
+                    _this.updateMoves();
+                }
+            });
+            this.bindCentre();
+            this.moves = new assembly.NoteMoves({
+                relations: config.relations,
+                row: $("pad-moves"), next: $("pad-next"), aid: $("pad-aid"),
+                view: document.querySelector("#space-centre .notes-view"),
+                textarea: $("pad-text"),
+                insert: function (text) {
+                    _this.pad.insertLine(text);
+                },
+                openItem: function (id) {
+                    _this.showPane("library");
+                    _this.openItem(id);
+                },
+                openBoard: function () {
+                    _this.showBoard(true);
                 }
             });
 
@@ -577,6 +629,10 @@
                 if (this.chatSplit.folded) {
                     this.chatSplit.setFolded(false);
                 }
+            } else if (name === "centre") {
+                if ($("space-work").classList.contains("notes-folded")) {
+                    this.setNotesFolded(false);
+                }
             } else if (this.workSplit.folded) {
                 this.workSplit.setFolded(false);
             }
@@ -822,10 +878,12 @@
             var selected = !!this.sessionId;
             $("session-export").hidden = !selected;
             $("session-zip").hidden = !selected;
+            $("session-print").hidden = !selected;
             $("session-log").hidden = !selected;
             if (selected) {
                 $("session-export").href = this.urlFor("sessionExport", this.sessionId);
                 $("session-zip").href = this.urlFor("sessionZip", this.sessionId);
+                $("session-print").href = this.urlFor("sessionPrint", this.sessionId);
                 $("session-log").href = this.urls.log + "?session=" + this.sessionId;
             }
             $("notes-toggle").disabled = !current;
@@ -1440,6 +1498,12 @@
         // PDF does not load again when someone else adds something.
         renderLibrary: function (items) {
             var list = $("library-items"), nodes = {};
+            this.libraryItems = items;
+            items.forEach(function (item) {
+                this.itemCache[item.id] = item;
+            }, this);
+            this.board.renderSoon();
+            this.updateMoves();
             Array.prototype.forEach.call(list.querySelectorAll(":scope > .doc-node"), function (node) {
                 nodes[node.getAttribute("data-item")] = node;
             });
@@ -1480,6 +1544,72 @@
             }
         },
 
+        sessionDocs: function () {
+            var id = this.sessionId;
+            return (this.libraryItems || []).filter(function (item) {
+                return id && item.session === id && !item.removed;
+            });
+        },
+
+        // the centre pane shows the notes or the board of the session
+        bindCentre: function () {
+            var _this = this, kept = null;
+            Array.prototype.forEach.call(document.querySelectorAll(".centre-view"), function (button) {
+                button.addEventListener("click", function () {
+                    _this.showBoard(button.getAttribute("data-centre") === "board");
+                });
+            });
+            // the selected words of the notes, for "+ card" on the board
+            $("pad-text").addEventListener("blur", function () {
+                var textarea = this;
+                _this.notesSelection = textarea.value.slice(textarea.selectionStart, textarea.selectionEnd);
+            });
+            try {
+                kept = localStorage.getItem("klap.space.centre");
+            } catch (e) {}
+            this.showBoard(kept === "board", true);
+        },
+
+        showBoard: function (on, quiet) {
+            $("space-centre").classList.toggle("show-board", on);
+            Array.prototype.forEach.call(document.querySelectorAll(".centre-view"), function (button) {
+                button.setAttribute("aria-pressed", (button.getAttribute("data-centre") === "board") === on);
+            });
+            this.board.show(on);
+            if (on && !quiet) {
+                this.showPane("centre");
+                // a phone has no room for the board and the chat together
+                if (window.matchMedia && window.matchMedia("(max-width: 860px)").matches &&
+                    !this.chatSplit.folded) {
+                    this.chatSplit.setFolded(true);
+                }
+                $("board").focus({preventScroll: true});
+            }
+            try {
+                localStorage.setItem("klap.space.centre", on ? "board" : "notes");
+            } catch (e) {}
+        },
+
+        // the next step in the notes (moves.js), from what is there now
+        updateMoves: function () {
+            if (!this.moves) {
+                return;
+            }
+            var id = this.sessionId, session = id && this.findSession(id),
+                pad = this.pad;
+            if (!session || !pad.text || pad.loading) {
+                this.moves.update(null);
+                return;
+            }
+            this.moves.update({
+                session: id,
+                text: pad.text.toString(),
+                docs: this.sessionDocs(),
+                minutes: (Date.now() - new Date(session.started_at).getTime()) / 60000,
+                boardEmpty: this.board ? this.board.isEmpty() : true
+            });
+        },
+
         relationOf: function (name) {
             return this.config.relations.filter(function (relation) {
                 return relation["class"] === name;
@@ -1492,6 +1622,16 @@
                           (item.removed ? " is-removed" : ""));
             node.setAttribute("data-item", item.id);
             node.setAttribute("data-key", JSON.stringify(item));
+            // drag it onto the board
+            node.draggable = !item.removed;
+            node.addEventListener("dragstart", function (event) {
+                if (event.target !== node) {
+                    return;
+                }
+                event.dataTransfer.setData("application/x-klap-item", String(item.id));
+                event.dataTransfer.setData("text/plain", item.title);
+                event.dataTransfer.effectAllowed = "copy";
+            });
             var label = el("button", "doc-rel link", relation ? relation.label : gettext("source"));
             label.type = "button";
             label.title = relation ? relation.help : gettext("What does this document do for the notes? Open it to choose.");

@@ -8,7 +8,7 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="same-origin">
     <link rel="stylesheet" href="{% static "css/live.css" %}?v=18" />
-    <link rel="stylesheet" href="{% static "css/spaces.css" %}?v=5" />
+    <link rel="stylesheet" href="{% static "css/spaces.css" %}?v=6" />
 {% endblock %}
 
 {% block body-attrs %} id="space-page"{% endblock %}
@@ -46,6 +46,7 @@
         <button type="button" id="session-end" class="link" hidden>{% trans "end the session" %}</button>
         <a id="session-export" href="#" hidden title="{% trans "The chat, the notes and the list of files of this session, as one file." %}">{% trans "export .md" %}</a>
         <a id="session-zip" href="#" hidden title="{% trans "The notes with every file, text and link of this session, in one .zip. The links in the notes open the files in the same folder." %}">{% trans "download .zip" %}</a>
+        <a id="session-print" href="#" hidden target="_blank" rel="noopener" title="{% trans "The session as a page to print, with the board as a drawing. Save it as PDF from the print window." %}">{% trans "PDF" %}</a>
         <a id="session-log" href="#" hidden>{% trans "its history" %}</a>
     </div>
 
@@ -122,7 +123,7 @@
         <div id="space-work" class="work-pane">
             <section id="space-centre" class="pane centre-pane claim-ui" aria-label="{% trans "notes" %}">
                 <div class="pane-head">
-                    <h3>// {% trans "notes" %} <span id="note-session" class="pane-hint"></span></h3>
+                    <h3>// <span class="centre-views" role="group" aria-label="{% trans "notes or board" %}"><button type="button" class="link centre-view" data-centre="notes" aria-pressed="true" title="{% trans "The notes: one text that everyone writes at once." %}">{% trans "notes" %}</button> | <button type="button" class="link centre-view" data-centre="board" aria-pressed="false" title="{% trans "The board: put documents and ideas on it and connect them with arrows." %}">{% trans "board" %}</button></span> <span id="note-session" class="pane-hint"></span></h3>
                     <span class="pane-folds">
                         <button type="button" class="link" data-fold="docs" data-show="{% trans "show documents" %}" data-hide="{% trans "notes only" %}" title="{% trans "Show or hide the documents next to the notes." %}"></button>
                     </span>
@@ -136,13 +137,24 @@
                         <span id="pad-status" class="doc-meta" role="status"></span>
                         <button type="button" id="pad-history-toggle" class="link" title="{% trans "See what the notes said before, and bring a version back." %}">{% trans "older versions" %}</button>
                     </div>
+                    <div class="pad-moves-box">
+                        <p id="pad-aid" class="live-aid aid-above"></p>
+                        <div id="pad-moves" class="instruments pad-moves" role="group" aria-label="{% trans "answer in the notes" %}"></div>
+                        <p id="pad-next" class="pad-next" role="status" hidden></p>
+                    </div>
                     <div id="pad-history" class="pad-history" hidden>
                         <input type="range" id="pad-slider" min="0" max="0" value="0" aria-label="{% trans "older versions" %}">
                         <span id="pad-revision-time" class="doc-meta"></span>
                         <button type="button" id="pad-restore" class="link">{% trans "bring this version back" %}</button>
                         <pre id="pad-revision-text"></pre>
+                        <p class="doc-meta">{% trans "Bringing a version back changes the notes only, not the board." %}</p>
                     </div>
                     <textarea id="pad-text" disabled spellcheck="true" placeholder="{% trans "Write the notes of the meeting here. Everyone sees them at once. Each document that someone adds gets a line here." %}" aria-label="{% trans "the notes of this session" %}"></textarea>
+                </div>
+                <div class="board-view">
+                    <p class="pad-empty board-no-session">{% trans "The board belongs to a session, like the notes. Start a session first." %}</p>
+                    <div id="board-tools" class="board-tools" role="toolbar" aria-label="{% trans "tools of the board" %}"></div>
+                    <div id="board"></div>
                 </div>
             </section>
 
@@ -263,9 +275,11 @@
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/devices.js" %}?v=1"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/presence.js" %}?v=4"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/lib/yjs-13.6.27.min.js" %}"></script>
-<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/pad.js" %}?v=3"></script>
+<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/pad.js" %}?v=4"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/split.js" %}?v=1"></script>
-<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/space.js" %}?v=5"></script>
+<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/moves.js" %}?v=1"></script>
+<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/board.js" %}?v=1"></script>
+<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/space.js" %}?v=6"></script>
 <script type="text/javascript">
     new arguman.assembly.Space({{ space_config|safe }}).start();
 </script>

@@ -1,0 +1,77 @@
+{% load i18n %}<!doctype html>
+<html lang="{{ LANGUAGE_CODE|default:"en" }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>{{ session.title }} :: {{ space.name }}</title>
+<style>
+    /* a page to print or to save as PDF; no colour, Courier, like KLAP */
+    html { background: #fff; }
+    body {
+        max-width: 760px;
+        margin: 24px auto;
+        padding: 0 16px;
+        font: 14px/1.5 "Courier New", Courier, monospace;
+        color: #000;
+        background: #fff;
+    }
+    h1 { font-size: 22px; margin: 0 0 12px; }
+    h2 { font-size: 17px; margin: 28px 0 8px; border-top: 1px solid #000; padding-top: 8px; }
+    h2::before { content: "// "; }
+    a { color: #000; }
+    img { max-width: 100%; }
+    ul { padding-left: 20px; }
+    .print-tools {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 16px;
+        align-items: baseline;
+        margin: 0 0 20px;
+        padding: 8px 0;
+        border-bottom: 3px double #000;
+    }
+    .print-tools button {
+        font: inherit;
+        font-weight: bold;
+        color: #fff;
+        background: #000;
+        border: 0;
+        padding: 4px 12px;
+        cursor: pointer;
+    }
+    .print-tools p { margin: 0; color: #555; }
+    .board { margin-top: 28px; }
+    .board svg { display: block; width: 100%; height: auto; border: 1px solid #000; }
+    @media print {
+        .print-tools { display: none; }
+        body { max-width: none; margin: 0; padding: 0; }
+        h2 { break-after: avoid; }
+        /* the board on a page of its own, across */
+        .board { page: board; break-before: page; margin: 0; }
+        .board svg { max-height: 170mm; border: 0; }
+    }
+    @page { margin: 16mm; }
+    @page board { size: A4 landscape; margin: 12mm; }
+</style>
+</head>
+<body>
+<div class="print-tools">
+    <button type="button" id="print-now">{% trans "save as PDF" %}</button>
+    <p>{% trans 'In the print window, choose "Save as PDF" as the printer.' %}</p>
+</div>
+{{ html|safe }}
+{% if board %}
+<section class="board">
+    <h2>{% trans "Board" %}</h2>
+    {{ board|safe }}
+</section>
+{% endif %}
+<script>
+document.getElementById("print-now").addEventListener("click", function () {
+    window.print();
+});
+</script>
+</body>
+</html>

@@ -1156,3 +1156,314 @@
         display: none;
     }
 }
+
+/* ---------------------------------------------- what to do next (moves.js) */
+
+.pad-moves-box {
+    margin: 0 0 6px;
+}
+
+.pad-moves-box .aid-above {
+    margin: 0 0 4px;
+    font-size: 13px;
+}
+
+.notes-view.aids-on .live-aid,
+.notes-view.aids-always .live-aid,
+.live-aid.is-said {
+    opacity: 1;
+}
+
+.pad-moves {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.pad-next {
+    margin: 6px 0 0;
+    font-size: 14px;
+}
+
+.pad-next-head {
+    color: var(--meta);
+}
+
+.pad-next .link + .link {
+    margin-left: 6px;
+}
+
+.no-session .pad-moves-box {
+    display: none;
+}
+
+@media (max-width: 860px) {
+    /* one line that scrolls sideways, so the notes keep their room */
+    .pad-moves {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-bottom: 2px;
+    }
+    .pad-moves .instrument {
+        flex: 0 0 auto;
+    }
+}
+
+/* ------------------------------------------------------ the board (board.js) */
+
+.centre-views .centre-view {
+    font: inherit;
+    text-transform: inherit;
+}
+
+.centre-views .centre-view[aria-pressed="true"] {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+.centre-views .centre-view[aria-pressed="false"] {
+    color: var(--meta);
+}
+
+.board-view {
+    display: none;
+}
+
+.show-board .notes-view {
+    display: none;
+}
+
+.show-board .board-view {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.board-no-session {
+    display: none;
+}
+
+.no-session .board-no-session {
+    display: block;
+}
+
+.no-session .board-tools,
+.no-session #board {
+    display: none;
+}
+
+.board-tools {
+    margin: 0 0 6px;
+    font-size: 14px;
+}
+
+.board-toolrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+}
+
+.board-tool {
+    font: inherit;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--ink);
+    border-radius: 0;
+    padding: 1px 7px;
+    cursor: pointer;
+}
+
+.board-tool[aria-pressed="true"],
+.board-tool:hover {
+    background: var(--ink);
+    color: var(--paper);
+}
+
+.board-sep {
+    color: var(--meta);
+}
+
+.board-kinds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin: 6px 0 0;
+}
+
+.board-kinds[hidden] {
+    display: none;
+}
+
+.board {
+    position: relative;
+    flex: 1;
+    min-height: 260px;
+    overflow: hidden;
+    border: 2px solid var(--ink);
+    background: var(--paper);
+    touch-action: none;
+    cursor: crosshair;
+}
+
+.board:focus {
+    outline: 1px dashed var(--ink);
+    outline-offset: 2px;
+}
+
+.board[data-tool="select"] { cursor: grab; }
+.board[data-tool="text"]   { cursor: text; }
+.board[data-tool="erase"]  { cursor: cell; }
+
+.board-layer {
+    position: absolute;
+    left: 0;
+    top: 0;
+    transform-origin: 0 0;
+}
+
+.board-shapes {
+    position: absolute;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.board-shapes path,
+.board-shapes rect {
+    fill: none;
+    stroke: var(--ink);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.board-shapes .board-head {
+    fill: var(--ink);
+    stroke: none;
+}
+
+/* a hairline stays one pixel at every zoom */
+.board-shapes .b-line path,
+.board-shapes .b-box rect {
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+}
+
+/* the arrows speak like the threads of the claim map (live.css) */
+.board-shapes .t-but,
+.board-shapes .t-opposition    { stroke-width: 5; }
+.board-shapes .thread-gap      { stroke: var(--paper); stroke-width: 2; }
+.board-shapes .t-however       { stroke-dasharray: 7 5; }
+.board-shapes .t-continuation  { stroke-width: 3; }
+.board-shapes .t-reformulation { stroke-width: 2.2; stroke-dasharray: 0.1 5; }
+.board-shapes .t-semantic      { stroke-width: 2.2; stroke-dasharray: 0.1 5; stroke: var(--meta); }
+.board-shapes .t-speculation   { stroke-dasharray: 7 5; stroke: var(--meta); }
+
+.board-shapes .b-label {
+    font: 13px "Courier New", Courier, monospace;
+    fill: var(--ink);
+    stroke: var(--paper);
+    stroke-width: 4;
+    paint-order: stroke;
+}
+
+.board-shapes .b-words {
+    font: 15px "Courier New", Courier, monospace;
+    fill: var(--ink);
+}
+
+.board-shapes .is-selected path:first-child,
+.board-shapes .is-selected rect {
+    stroke-width: 3;
+}
+
+.board-shapes .b-text.is-selected .b-words {
+    text-decoration: underline;
+}
+
+.board-shapes .is-draft path,
+.board-shapes .is-draft rect {
+    stroke: var(--meta);
+}
+
+.board-card {
+    position: absolute;
+    width: 220px;
+    box-sizing: border-box;
+    padding: 6px 8px;
+    font: 15px/18px "Courier New", Courier, monospace;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--ink);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+.board-doc {
+    border-left: var(--line, 1px solid var(--ink));
+    background: var(--field, var(--paper));
+}
+
+.board-doc.t-source {
+    --line: 1px solid var(--ink);
+}
+
+.board-doc.is-removed .board-card-title {
+    text-decoration: line-through;
+}
+
+.board-card-kind {
+    display: block;
+    font-size: 12px;
+    color: var(--meta);
+}
+
+.board-card.is-selected {
+    outline: 2px dashed var(--ink);
+    outline-offset: 3px;
+}
+
+.board-editor {
+    position: absolute;
+    z-index: 5;
+    min-height: 4em;
+    box-sizing: border-box;
+    padding: 4px 6px;
+    font-family: "Courier New", Courier, monospace;
+    line-height: 1.2;
+    color: var(--ink);
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    resize: both;
+}
+
+.board-empty {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    top: 16px;
+    margin: 0;
+    color: var(--meta);
+    pointer-events: none;
+}
+
+.doc-node[draggable="true"] {
+    cursor: grab;
+}
+
+@media (max-width: 860px) {
+    .board-toolrow {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-bottom: 2px;
+    }
+    .board-toolrow > * {
+        flex: 0 0 auto;
+    }
+    .board {
+        min-height: 320px;
+    }
+}

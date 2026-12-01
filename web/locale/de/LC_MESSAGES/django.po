@@ -1849,3 +1849,48 @@ msgstr "Es wurden keine Links geteilt."
 
 msgid "Removed"
 msgstr "Entfernt"
+
+msgid "notes or board"
+msgstr "Notizen oder Tafel"
+
+msgid "The notes: one text that everyone writes at once."
+msgstr "Die Notizen: ein Text, den alle zugleich schreiben."
+
+msgid "board"
+msgstr "Tafel"
+
+msgid "The board: put documents and ideas on it and connect them with arrows."
+msgstr "Die Tafel: lege Dokumente und Ideen darauf und verbinde sie mit Pfeilen."
+
+msgid "Bringing a version back changes the notes only, not the board."
+msgstr "Eine Version zurückholen ändert nur die Notizen, nicht die Tafel."
+
+msgid "The board belongs to a session, like the notes. Start a session first."
+msgstr "Die Tafel gehört zu einer Sitzung, wie die Notizen. Beginne zuerst eine Sitzung."
+
+msgid "tools of the board"
+msgstr "Werkzeuge der Tafel"
+
+msgid "answer in the notes"
+msgstr "in den Notizen antworten"
+
+msgid "The session as a page to print, with the board as a drawing. Save it as PDF from the print window."
+msgstr "Die Sitzung als Seite zum Drucken, mit der Tafel als Zeichnung. Speichere sie im Druckfenster als PDF."
+
+msgid "PDF"
+msgstr "PDF"
+
+msgid "save as PDF"
+msgstr "als PDF speichern"
+
+msgid "In the print window, choose \"Save as PDF\" as the printer."
+msgstr "Wähle im Druckfenster \"Als PDF speichern\" als Drucker."
+
+msgid "Board"
+msgstr "Tafel"
+
+msgid "from the notes"
+msgstr "aus den Notizen"
+
+msgid "The board is too big."
+msgstr "Die Tafel ist zu groß."

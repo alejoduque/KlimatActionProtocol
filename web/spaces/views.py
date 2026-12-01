@@ -25,10 +25,13 @@ from django.utils.translation import get_language, ugettext as _
 from django.views.decorators.csrf import csrf_exempt
 from django.views.generic import View
 
+from markdown2 import markdown
+
 from main.ice import ice_servers
 from premises.models import (Contention, PREMISE_CLASSES, PREMISE_HELP,
                              PREMISE_TYPES)
 from spaces import anarlog, calendar, categorize, export, filetypes
+from spaces.board import session_board
 from spaces.export import Export
 from spaces.models import (Category, ChatMessage, Item, LogEntry, Meeting,
                            PadRevision, RELATIONS, Session, Space, TEXT_KINDS,
@@ -42,6 +45,7 @@ MAX_CHAT_TEXT = 4000
 MAX_CATEGORIES = 10
 MAX_CATEGORY_NAME = 40
 MAX_PAD_STATE = 4 * 1024 * 1024
+MAX_BOARD = 1024 * 1024  # characters of JSON
 MAX_MEETINGS = 200
 MAX_MEETING = timedelta(hours=24)
 MEETING_AHEAD = timedelta(days=2 * 366)
@@ -288,6 +292,7 @@ class SpaceDetailView(SpaceView):
                 "sessionEnd": per_session("space_session_end"),
                 "sessionExport": per_session("space_session_export"),
                 "sessionZip": per_session("space_session_zip"),
+                "sessionPrint": per_session("space_session_print"),
                 "meetingNew": url("space_meeting_new"),
                 "meetingRemove": per_id("space_meeting_remove"),
                 "calendar": request.build_absolute_uri(
@@ -452,6 +457,24 @@ class SessionArchiveView(SpaceView):
         archive = export.session_archive(session)
         self.log("session_downloaded", session.title, session=session)
         return zip_response(archive, "%s.zip" % archive.root)
+
+
+class SessionPrintView(SpaceView):
+    """A session as a page to print, or to save as PDF with the browser:
+    the Markdown of the session, and the board as a drawing."""
+
+    def get(self, request, pk):
+        session = self.get_session(pk)
+        text = Export().session_markdown(session)
+        response = render(request, "spaces/print.html", {
+            "space": self.space,
+            "session": session,
+            "html": markdown(text, safe_mode="escape",
+                             extras=["break-on-newline"]),
+            "board": session_board(session),
+        })
+        response["X-Robots-Tag"] = "noindex, nofollow"
+        return response
 
 
 class SpaceArchiveView(SpaceView):
@@ -936,23 +959,33 @@ class PadView(SpaceView):
             return error("invalid state")
         if len(state) > MAX_PAD_STATE or len(text) > settings.SPACE_MAX_TEXT:
             return error(_("The notes are too long."), 413)
+        board = request.POST.get("board", "")
+        if len(board) > MAX_BOARD:
+            return error(_("The board is too big."), 413)
+        if board:
+            try:
+                if not isinstance(json.loads(board), dict):
+                    raise ValueError
+            except ValueError:
+                return error("invalid board")
 
         latest = session.pad_revisions.first()
         if latest is not None:
             recent = now() - latest.created_at < timedelta(
                 seconds=MIN_PAD_SAVE_SECONDS)
-            if latest.text == text:
+            if latest.text == text and latest.board == board:
                 return json_response({"saved": False})
             if recent:
                 return json_response({"saved": False, "soon": True})
-        PadRevision.objects.create(session=session, text=text, state=state)
+        PadRevision.objects.create(session=session, text=text, state=state,
+                                   board=board)
         return json_response({"saved": True})
 
 
 class PadRevisionsView(SpaceView):
     def get(self, request, pk):
         revisions = (self.get_session(pk).pad_revisions
-                     .defer("state", "text")[:500])
+                     .defer("state", "text", "board")[:500])
         return json_response({"revisions": [
             {"id": revision.pk, "created_at": revision.created_at.isoformat()}
             for revision in revisions]})

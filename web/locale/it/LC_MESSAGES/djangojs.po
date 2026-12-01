@@ -723,3 +723,174 @@ msgstr "o inizia: %(title)s"
 
 msgid "title of a new session"
 msgstr "titolo di una nuova sessione"
+
+msgid "This space is open in another tab of this browser. Only one tab can take part."
+msgstr "Questo spazio è aperto in un'altra scheda di questo browser. Solo una scheda può partecipare."
+
+msgid "use it here"
+msgstr "usalo qui"
+
+msgid "write what this meeting is for"
+msgstr "scrivi a che cosa serve questa riunione"
+
+msgid "give a reason for it"
+msgstr "dai una ragione"
+
+msgid "nobody wrote a \"but\" yet. What speaks against it?"
+msgstr "nessuno ha ancora scritto un \"ma\". Che cosa parla contro?"
+
+msgid "\"%(title)s\" has no role yet: what does it do for the notes?"
+msgstr "\"%(title)s\" non ha ancora un ruolo: che cosa fa per le note?"
+
+msgid "a question is open: who answers it?"
+msgstr "c'è una domanda aperta: chi risponde?"
+
+msgid "sum up what you agree on"
+msgstr "riassumi su che cosa siete d'accordo"
+
+msgid "connect the documents on the board"
+msgstr "collega i documenti sulla lavagna"
+
+msgid "ask someone who has not written yet"
+msgstr "chiedi a qualcuno che non ha ancora scritto"
+
+msgid "because"
+msgstr "perché"
+
+msgid "but"
+msgstr "ma"
+
+msgid "on the contrary"
+msgstr "al contrario"
+
+msgid "what do we mean by"
+msgstr "che cosa intendiamo con"
+
+msgid "we agree on"
+msgstr "siamo d'accordo su"
+
+msgid "Select a word in the notes first. Then ask what it means."
+msgstr "Prima seleziona una parola nelle note. Poi chiedi che cosa significa."
+
+msgid "next"
+msgstr "prossimo"
+
+msgid "write"
+msgstr "scrivi"
+
+msgid "open it"
+msgstr "aprilo"
+
+msgid "answer"
+msgstr "rispondi"
+
+msgid "open the board"
+msgstr "apri la lavagna"
+
+msgid "not now"
+msgstr "non ora"
+
+msgid "Hide this suggestion for this session, in this browser."
+msgstr "Nascondi questo suggerimento per questa sessione, in questo browser."
+
+msgid "the board of this session"
+msgstr "la lavagna di questa sessione"
+
+msgid "move"
+msgstr "sposta"
+
+msgid "Move cards and the board. Click a line to choose it. (V)"
+msgstr "Sposta le schede e la lavagna. Clicca una linea per sceglierla. (V)"
+
+msgid "arrow"
+msgstr "freccia"
+
+msgid "Draw an arrow from one card to another. Choose first what it says. (A)"
+msgstr "Disegna una freccia da una scheda all'altra. Scegli prima che cosa dice. (A)"
+
+msgid "line"
+msgstr "linea"
+
+msgid "Draw a thin line by hand. (L)"
+msgstr "Disegna una linea sottile a mano. (L)"
+
+msgid "box"
+msgstr "riquadro"
+
+msgid "Draw a box around ideas that belong together. (B)"
+msgstr "Disegna un riquadro intorno a idee che stanno insieme. (B)"
+
+msgid "Write a few words on the board. (T)"
+msgstr "Scrivi qualche parola sulla lavagna. (T)"
+
+msgid "erase"
+msgstr "cancella"
+
+msgid "Click or drag over what you want to take away. (E)"
+msgstr "Clicca o trascina su ciò che vuoi togliere. (E)"
+
+msgid "card"
+msgstr "scheda"
+
+msgid "A card with words. With text selected in the notes, the card takes it."
+msgstr "Una scheda con parole. Con del testo selezionato nelle note, la scheda lo prende."
+
+msgid "documents"
+msgstr "documenti"
+
+msgid "Put the documents of this session on the board."
+msgstr "Metti i documenti di questa sessione sulla lavagna."
+
+msgid "undo"
+msgstr "annulla"
+
+msgid "Take back your last change on the board. (Ctrl+Z)"
+msgstr "Annulla la tua ultima modifica sulla lavagna. (Ctrl+Z)"
+
+msgid "redo"
+msgstr "ripeti"
+
+msgid "Do it again. (Ctrl+Shift+Z)"
+msgstr "Fallo di nuovo. (Ctrl+Maiusc+Z)"
+
+msgid "fit"
+msgstr "adatta"
+
+msgid "smaller"
+msgstr "più piccolo"
+
+msgid "bigger"
+msgstr "più grande"
+
+msgid "back to 100%"
+msgstr "torna al 100%"
+
+msgid "Show all of the board."
+msgstr "Mostra tutta la lavagna."
+
+msgid "what the arrow says"
+msgstr "che cosa dice la freccia"
+
+msgid "only a link, no reason"
+msgstr "solo un collegamento, nessuna ragione"
+
+msgid "The board is empty. Put documents and cards here, and connect them with arrows: \"+ documents\", \"+ card\", or drag a document from the list."
+msgstr "La lavagna è vuota. Metti qui documenti e schede, e collegali con frecce: \"+ documenti\", \"+ scheda\", o trascina un documento dalla lista."
+
+msgid "Click to open the document."
+msgstr "Clicca per aprire il documento."
+
+msgid "from the notes"
+msgstr "dalle note"
+
+msgid "Double-click to change the words."
+msgstr "Doppio clic per cambiare le parole."
+
+msgid "All documents of this session are on the board."
+msgstr "Tutti i documenti di questa sessione sono già sulla lavagna."
+
+msgid "the words; Ctrl+Enter or a click outside keeps them, Escape cancels"
+msgstr "le parole; Ctrl+Invio o un clic fuori le tiene, Esc annulla"
+
+msgid "a few words"
+msgstr "qualche parola"

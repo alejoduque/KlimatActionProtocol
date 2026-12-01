@@ -174,6 +174,12 @@ REALTIME_WS_URL = ':8001/_rooms'  # same hostname as the page, port 8001
   strip says to open the link in a browser. Each tile has a sound meter, so
   people see that sound arrives, also when the browser holds it back (then
   one touch on the page lets it play).
+- **One tab, one place.** A page leaves the room when it is left (the
+  history, another page) and comes back with it. Each tab has a key; when the
+  same tab joins again, the relay drops its old connection, so nobody shows
+  twice. A second tab of the same space says "open in another tab" and offers
+  "use it here". A connection that sends nothing for about 100 seconds is
+  dropped.
 - **Size.** The mesh is good for approximately 6–8 people with video. Ascii
   and sound only can be more. Typing has no practical limit.
 - **Names.** Each person writes a name in the room. KLAP keeps the name on

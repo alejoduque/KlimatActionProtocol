@@ -24,6 +24,7 @@ from django.utils.translation import ugettext as _
 from unidecode import unidecode
 
 from premises.models import PREMISE_CLASSES, PREMISE_TYPES
+from spaces.board import session_board
 from spaces.models import Item, SUMMARY, TEXT_KINDS
 
 DOC_LINK = re.compile(r"\[([^\]\n]*)\]\(#doc-(\d+)\)")
@@ -123,7 +124,8 @@ class Export(object):
             return self.linked(item, match.group(1) or item.title)
         return DOC_LINK.sub(replace, text)
 
-    def session_markdown(self, session, items=None):
+    def session_markdown(self, session, items=None, board=None):
+        """board: the path of the board drawing in the same .zip, if any."""
         items = session_items(session) if items is None else items
         lines = [u"# %s" % session.title, u"",
                  u"- %s: %s" % (_("space"), session.space.name),
@@ -145,6 +147,10 @@ class Export(object):
         if pad and pad.text.strip():
             lines += [u"", u"## %s" % _("Notes"), u"",
                       self.notes(pad.text, items)]
+
+        if board:
+            lines += [u"", u"## %s" % _("Board"), u"",
+                      u"![%s](%s)" % (_("Board"), quote_path(board))]
 
         others = [item for item in items if item.kind != SUMMARY]
         if others:
@@ -254,7 +260,11 @@ def session_archive(session):
     export = Export(archive=True)
     archive = Archive(u"%s-%s" % (slug(session.space.name, u"space", 40),
                                   slug(session.title, u"session", 40)))
-    archive.text(u"session.md", export.session_markdown(session, items))
+    board = session_board(session)
+    if board:
+        archive.text(u"board.svg", board)
+    archive.text(u"session.md", export.session_markdown(
+        session, items, board=u"board.svg" if board else None))
     archive.text(u"links.md", export.links_markdown(
         session.title, items, session.messages.prefetch_related("items")))
     add_documents(archive, export, items)
@@ -273,9 +283,13 @@ def space_archive(space, removed=False):
     for session in space.sessions.order_by("started_at", "id"):
         items = session_items(session)
         in_sessions.update(item.pk for item in items)
-        archive.text(u"%s-%s.md" % (session.started_at.strftime("%Y-%m-%d"),
-                                    slug(session.title, u"session")),
-                     export.session_markdown(session, items))
+        name = u"%s-%s" % (session.started_at.strftime("%Y-%m-%d"),
+                           slug(session.title, u"session"))
+        board = session_board(session)
+        if board:
+            archive.text(name + u".svg", board)
+        archive.text(name + u".md", export.session_markdown(
+            session, items, board=name + u".svg" if board else None))
     rest = [item for item in all_items if item.pk not in in_sessions]
     if rest:
         archive.text(u"documents.md", u"\n".join(

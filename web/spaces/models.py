@@ -335,6 +335,9 @@ class PadRevision(models.Model):
     session = models.ForeignKey(Session, related_name="pad_revisions")
     text = models.TextField(blank=True)
     state = models.BinaryField()  # Y.encodeStateAsUpdate
+    # the board of the session, as JSON (board.js), for the exports: the
+    # server cannot read the Yjs state
+    board = models.TextField(blank=True, default="")
     created_at = models.DateTimeField(default=now)
 
     class Meta:
