@@ -103,6 +103,11 @@
                 return step;
             }
         }
+        if (state.notHeard && state.notHeard.length) {
+            return {id: "ask", text: interpolate(
+                gettext("not heard yet: %(names)s. Ask them what they think."),
+                {names: state.notHeard.slice(0, 4).join(", ")}, true), action: null};
+        }
         return {id: "ask", text: gettext("ask someone who has not written yet"),
                 action: null};
     }
@@ -243,6 +248,7 @@
             var step = nextStep({
                 text: state.text, labels: this.labels, docs: state.docs,
                 minutes: state.minutes, boardEmpty: state.boardEmpty,
+                notHeard: state.notHeard,
                 skip: this.skipNow || this.skipped()
             });
             var key = JSON.stringify(step);

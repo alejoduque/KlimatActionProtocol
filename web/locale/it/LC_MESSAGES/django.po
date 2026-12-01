@@ -2014,3 +2014,48 @@ msgid "%(count)s comment"
 msgid_plural "%(count)s comments"
 msgstr[0] "%(count)s commento"
 msgstr[1] "%(count)s commenti"
+
+msgid "Only who keeps the space can change its claim."
+msgstr "Solo chi custodisce lo spazio può cambiare la sua affermazione."
+
+msgid "There is no claim at this address."
+msgstr "Non c'è nessuna affermazione a questo indirizzo."
+
+msgid "Write the claim in one sentence."
+msgstr "Scrivi l'affermazione in una frase."
+
+msgid "Only who keeps the claim can change its words."
+msgstr "Solo chi custodisce l'affermazione può cambiarne le parole."
+
+msgid "the reason above these notes was removed"
+msgstr "la ragione sopra queste note è stata tolta"
+
+msgid "about the words"
+msgstr "sulle parole"
+
+msgid "sources"
+msgstr "fonti"
+
+msgid "waiting"
+msgstr "in attesa"
+
+msgid "quiet round"
+msgstr "giro in silenzio"
+
+msgid "Write the notes of the meeting here. Everyone sees them at once. A line that starts with but:, because:, however: … becomes a reason of the claim when you press Enter."
+msgstr "Scrivi qui le note della riunione. Tutti le vedono subito. Una riga che inizia con ma:, perché:, tuttavia: … diventa una ragione dell'affermazione quando premi Invio."
+
+msgid "chose the claim of the space"
+msgstr "ha scelto l'affermazione dello spazio"
+
+msgid "changed the words of the claim"
+msgstr "ha cambiato le parole dell'affermazione"
+
+msgid "This reason is not part of this claim."
+msgstr "Questa ragione non fa parte di questa affermazione."
+
+msgid "new in this session"
+msgstr "nuova in questa sessione"
+
+msgid "changed in this session"
+msgstr "cambiata in questa sessione"

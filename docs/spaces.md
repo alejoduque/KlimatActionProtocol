@@ -36,6 +36,48 @@ There are no accounts. Whoever has the link is in the group. Make one at
   click in such a line opens the document. "older versions" shows what was
   saved, and can bring a version back as a new edit (the notes only, not the
   board).
+- **The notes are the claim.** On top of the notes is the claim of the
+  space: one sentence that the meeting is about. A space without a claim
+  asks for one ("make it the claim"), or takes a claim of KLAP by its
+  address. The claim and its reasons stay across all the sessions of the
+  space; each session has its own notes, and marks the reasons that were
+  new or changed in it.
+  - A line that starts with a type (`but: …`, `because: …`, `however: …`,
+    in the language of the page or in English) becomes a **reason** of the
+    claim when you press Enter. `what do we mean by "word"? …` asks about a
+    word of the claim (or of the reason above). The notes after that line
+    go under the new reason. Each reason has its own notes under it.
+  - A reason is a block with the line of its type, as on the claim map.
+    Enter saves, Escape drops the change, Tab puts it under the reason
+    above, Shift-Tab takes it out one level, Alt+arrows move it among its
+    siblings. A click on its type changes the type.
+  - The **author** (or a keeper: the owner of the claim, who keeps the
+    space, the staff) changes a reason directly. Anyone else who changes
+    it makes a **proposal**: it waits under the reason, with "take it" /
+    "decline" for the author and "I object" for the others. A proposal
+    made in a space is taken by itself after 24 hours when nobody objected
+    and the reason did not change meanwhile. Each reason keeps its history
+    ("history", "bring it back").
+  - Under each reason: **agree / unsure / object** (counts only, never
+    who) and **comments**.
+  - "write without my name": reasons, comments and proposals show
+    "someone". KLAP keeps who wrote it, only to stop abuse.
+  - Reasons are **public** on the claim map; plain notes stay in the space.
+    A claim made from a space is not listed on KLAP (it is reached by its
+    address). The claim map and the space show each other's changes at
+    once.
+  - "copy all as text" copies the claim, the reasons and the notes.
+- **More voices.** In the people strip:
+  - "raise my hand" asks for the word; the strip says who has the word and
+    who is next, and each tile shows its place. "move on" gives the word to
+    the next person.
+  - "quiet round": three minutes in which everyone writes alone, in a box
+    nobody else sees; at the end (or "show all now") everything is shown at
+    once: typed lines become reasons, the rest goes to the notes. It gives
+    room to people who need time to think, or do not like to interrupt.
+  - "not heard yet: …" lists the people who have not written in this
+    session, and the next step above the notes suggests asking them.
+  Nothing of this is kept on the server.
 - **What to do next.** Above the notes are the buttons of the claim map:
   because, but, however, and so, on the contrary, in other words, what do we
   mean by, what if. Each one has the help text of the claim map, and starts a
@@ -173,6 +215,13 @@ anarlog (on a computer) ── HTTPS, signed ─► Django (optional)
   the print page from that JSON, never from SVG sent by a browser.
 - `static/js/assembly/moves.js` is the row of buttons and the next step above
   the notes.
+- `static/js/assembly/outline.js` is the claim with its reasons in the notes.
+  The reasons are rows on the server (`premises/reasons.py`, the same code as
+  the claim map: positions, versions, history, proposals, comments, signals);
+  the notes under each reason are texts of the Yjs doc of the session
+  (`notes:<id>`), saved in `PadRevision.slots`. The space listens to the room
+  of the claim map with a `Room` in listen mode (no tile, no call).
+- `static/js/assembly/together.js` is the hand, the queue and the quiet round.
 
 ## Install on the server
 

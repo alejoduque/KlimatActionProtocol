@@ -112,7 +112,54 @@
                 writingLabel: function (id) {
                     return _this.isTakingNotes(id) ? gettext("taking notes") : null;
                 },
+                extraState: function () {
+                    return _this.together ? _this.together.state() : {};
+                },
+                handLabel: function (id) {
+                    return _this.together ? _this.together.handLabel(id) : null;
+                },
+                onState: function () {
+                    if (_this.together) {
+                        _this.together.render();
+                    }
+                    _this.updateMoves();
+                },
                 onGoto: function () {}
+            });
+            // a hand, the queue, the quiet round, who was not heard yet
+            var voices = document.createElement("div");
+            voices.className = "strip-voices";
+            var strip = $("live-strip");
+            strip.insertBefore(voices, strip.children[1] || null);
+            this.together = new assembly.Together({
+                room: room, presence: this.presence, element: voices,
+                quiet: $("quiet-box"),
+                session: function () {
+                    return _this.sessionId;
+                },
+                notify: function (text) {
+                    _this.notify(text);
+                },
+                post: function (text) {
+                    _this.outline.postDraft(text);
+                },
+                onChange: function () {
+                    _this.updateMoves();
+                }
+            });
+            // a phone has no room for the notes and the chat together
+            $("space-centre").addEventListener("focusin", function (event) {
+                if (event.target.tagName === "TEXTAREA" && window.matchMedia &&
+                        window.matchMedia("(max-width: 860px)").matches &&
+                        _this.chatSplit && !_this.chatSplit.folded) {
+                    _this.chatSplit.setFolded(true);
+                }
+            });
+            // writing in the notes or the chat: this person was heard
+            ["claim-outline", "chat-form"].forEach(function (id) {
+                $(id).addEventListener(id === "chat-form" ? "submit" : "input", function () {
+                    _this.together.heard();
+                });
             });
             // a click in a "[title](#doc-ID)" line of the notes opens it
             $("pad-text").addEventListener("click", function () {
@@ -145,6 +192,11 @@
                     _this.board.attach(doc, session);
                     if (_this.outline) {
                         _this.outline.sessionChanged();
+                    }
+                    if (_this.together) {
+                        // "heard" belongs to a session
+                        _this.presence.sendState();
+                        _this.together.render();
                     }
                 },
                 renderText: function () {
@@ -1670,7 +1722,8 @@
                 text: this.outline ? this.outline.renderText() : pad.text.toString(),
                 docs: this.sessionDocs(),
                 minutes: (Date.now() - new Date(session.started_at).getTime()) / 60000,
-                boardEmpty: this.board ? this.board.isEmpty() : true
+                boardEmpty: this.board ? this.board.isEmpty() : true,
+                notHeard: this.together ? this.together.notHeard() : []
             });
         },
 

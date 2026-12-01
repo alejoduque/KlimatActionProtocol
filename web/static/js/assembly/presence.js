@@ -473,8 +473,13 @@
                 person.mic = !!state.mic;
                 person.cam = state.cam;
                 person.name = state.name || person.name;
+                person.hand = state.hand || 0;
+                person.spoke = !!state.spoke;
                 _this.updateTile(from);
                 _this.updateAsciiLoop();
+                if (_this.options.onState) {
+                    _this.options.onState(from, state);
+                }
             });
             room.on("ascii", function (from, frame) {
                 var tile = _this.tiles[from];
@@ -885,9 +890,14 @@
         },
 
         sendState: function () {
-            this.room.broadcast("state", {
-                name: this.me.name, mic: this.me.mic, cam: this.me.cam
-            });
+            var state = {name: this.me.name, mic: this.me.mic, cam: this.me.cam};
+            if (this.options.extraState) {
+                var extra = this.options.extraState();
+                Object.keys(extra).forEach(function (key) {
+                    state[key] = extra[key];
+                });
+            }
+            this.room.broadcast("state", state);
         },
 
         updateTile: function (id) {
@@ -950,6 +960,10 @@
                 var state = el("span", "tile-link", link[0]);
                 state.title = link[1];
                 tile.caption.appendChild(state);
+            }
+            var hand = this.options.handLabel && this.options.handLabel(id);
+            if (hand) {
+                tile.caption.appendChild(el("span", "tile-hand", hand));
             }
             var writing = this.options.writingLabel(id);
             if (writing) {

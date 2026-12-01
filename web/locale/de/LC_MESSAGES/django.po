@@ -2021,3 +2021,48 @@ msgid "%(count)s comment"
 msgid_plural "%(count)s comments"
 msgstr[0] "%(count)s Kommentar"
 msgstr[1] "%(count)s Kommentare"
+
+msgid "Only who keeps the space can change its claim."
+msgstr "Nur wer den Raum bewahrt, kann seine Behauptung ändern."
+
+msgid "There is no claim at this address."
+msgstr "Unter dieser Adresse gibt es keine Behauptung."
+
+msgid "Write the claim in one sentence."
+msgstr "Schreibe die Behauptung in einem Satz."
+
+msgid "Only who keeps the claim can change its words."
+msgstr "Nur wer die Behauptung bewahrt, kann ihre Wörter ändern."
+
+msgid "the reason above these notes was removed"
+msgstr "der Grund über diesen Notizen wurde entfernt"
+
+msgid "about the words"
+msgstr "über die Wörter"
+
+msgid "sources"
+msgstr "Quellen"
+
+msgid "waiting"
+msgstr "wartet"
+
+msgid "quiet round"
+msgstr "stille Runde"
+
+msgid "Write the notes of the meeting here. Everyone sees them at once. A line that starts with but:, because:, however: … becomes a reason of the claim when you press Enter."
+msgstr "Schreibe hier die Notizen des Treffens. Alle sehen sie sofort. Eine Zeile, die mit aber:, weil:, jedoch: … beginnt, wird ein Grund der Behauptung, wenn du Enter drückst."
+
+msgid "chose the claim of the space"
+msgstr "hat die Behauptung des Raums gewählt"
+
+msgid "changed the words of the claim"
+msgstr "hat die Wörter der Behauptung geändert"
+
+msgid "This reason is not part of this claim."
+msgstr "Dieser Grund gehört nicht zu dieser Behauptung."
+
+msgid "new in this session"
+msgstr "neu in dieser Sitzung"
+
+msgid "changed in this session"
+msgstr "in dieser Sitzung geändert"

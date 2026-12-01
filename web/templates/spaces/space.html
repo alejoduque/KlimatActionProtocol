@@ -149,6 +149,7 @@
                         <pre id="pad-revision-text"></pre>
                         <p class="doc-meta">{% trans "Bringing a version back changes the notes only, not the board." %}</p>
                     </div>
+                    <div id="quiet-box" class="quiet-box" role="region" aria-label="{% trans "quiet round" %}" hidden></div>
                     <div id="claim-outline" class="claim-outline">
                         <div id="claim-head" class="claim-head"></div>
                         <textarea id="pad-text" disabled spellcheck="true" placeholder="{% trans "Write the notes of the meeting here. Everyone sees them at once. A line that starts with but:, because:, however: … becomes a reason of the claim when you press Enter." %}" aria-label="{% trans "the notes of this session" %}"></textarea>
@@ -303,13 +304,14 @@
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/ascii.js" %}"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/room.js" %}?v=4"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/devices.js" %}?v=1"></script>
-<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/presence.js" %}?v=4"></script>
+<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/presence.js" %}?v=5"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/lib/yjs-13.6.27.min.js" %}"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/pad.js" %}?v=5"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/split.js" %}?v=1"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/moves.js" %}?v=3"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/dates.js" %}?v=1"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/outline.js" %}?v=1"></script>
+<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/together.js" %}?v=1"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/board.js" %}?v=2"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/space.js" %}?v=8"></script>
 <script type="text/javascript">

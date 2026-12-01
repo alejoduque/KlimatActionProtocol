@@ -1118,6 +1118,41 @@
             return true;
         },
 
+        // the end of a quiet round: typed lines become reasons, the rest
+        // goes to the end of the notes
+        postDraft: function (text) {
+            var _this = this, notes = [], typed = [];
+            text.split("\n").forEach(function (line) {
+                var parsed = _this.claim && parseTypedLine(line, _this.config.relations);
+                if (parsed && parsed.text.length <= (_this.config.maxLength || 300)) {
+                    typed.push(parsed);
+                } else if (line.trim()) {
+                    notes.push(line);
+                }
+            });
+            if (notes.length && this.space.sessionId) {
+                this.pad.appendLine(this.space.sessionId, notes.join("\n") + "\n");
+            }
+            var chain = Promise.resolve();
+            typed.forEach(function (parsed) {
+                chain = chain.then(function () {
+                    var data = {premise_type: parsed.relation.type, text: parsed.text,
+                                parent: null, anonymous: _this.anonymous()};
+                    if (parsed.anchor) {
+                        data.anchor = {text: parsed.anchor};
+                    }
+                    return _this.send(_this.config.urls.reasonNew, data).catch(function (error) {
+                        _this.space.notify(error.message);
+                    });
+                });
+            });
+            return chain.then(function () {
+                if (typed.length) {
+                    return _this.done({}, null);
+                }
+            });
+        },
+
         // a line at the caret of the notes in use (the buttons above)
         insertLine: function (value) {
             var textarea = this.active && document.body.contains(this.active) ? this.active : this.main;

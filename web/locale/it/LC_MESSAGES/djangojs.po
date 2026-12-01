@@ -927,3 +927,217 @@ msgstr "scrivere senza il mio nome"
 
 msgid "Others see \"someone\". KLAP keeps who wrote it, only to stop abuse."
 msgstr "Gli altri vedono \"qualcuno\". KLAP tiene chi l'ha scritto, solo per fermare gli abusi."
+
+msgid "the claim"
+msgstr "l'affermazione"
+
+msgid "Reasons are public on the claim map"
+msgstr "Le ragioni sono pubbliche sulla mappa dell'affermazione"
+
+msgid "Plain notes stay in this space."
+msgstr "Le note semplici restano in questo spazio."
+
+msgid "another claim"
+msgstr "un'altra affermazione"
+
+msgid "copy all as text"
+msgstr "copia tutto come testo"
+
+msgid "The claim, the reasons and the notes, as plain text."
+msgstr "L'affermazione, le ragioni e le note, come testo semplice."
+
+msgid "Copied."
+msgstr "Copiato."
+
+msgid "What is this space about? Write it as one sentence: it becomes the claim, and the reasons in the notes answer it."
+msgstr "Di che cosa tratta questo spazio? Scrivilo in una frase: diventa l'affermazione, e le ragioni nelle note le rispondono."
+
+msgid "make it the claim"
+msgstr "rendila l'affermazione"
+
+msgid "or use a claim of KLAP: paste its address"
+msgstr "oppure usa un'affermazione di KLAP: incolla il suo indirizzo"
+
+msgid "the address of a claim"
+msgstr "l'indirizzo di un'affermazione"
+
+msgid "use this claim"
+msgstr "usa questa affermazione"
+
+msgid "notes…"
+msgstr "note…"
+
+msgid "notes under this reason"
+msgstr "note sotto questa ragione"
+
+msgid "What this reason does. Click to change it."
+msgstr "Che cosa fa questa ragione. Clicca per cambiarlo."
+
+msgid "Someone changed this reason meanwhile."
+msgstr "Qualcuno ha cambiato questa ragione nel frattempo."
+
+msgid "take theirs"
+msgstr "prendi la loro"
+
+msgid "keep mine"
+msgstr "tieni la mia"
+
+msgid "your proposal :: Enter proposes it to the author, Escape drops it"
+msgstr "la tua proposta :: Invio la propone a chi l'ha scritta, Esc la scarta"
+
+msgid "not saved yet :: Enter saves"
+msgstr "non ancora salvato :: Invio salva"
+
+msgid "without name for others"
+msgstr "senza nome per gli altri"
+
+msgid "new in this session"
+msgstr "nuova in questa sessione"
+
+msgid "changed in this session"
+msgstr "cambiata in questa sessione"
+
+msgid "agree"
+msgstr "d'accordo"
+
+msgid "I agree, or I can live with it."
+msgstr "Sono d'accordo, o posso conviverci."
+
+msgid "unsure"
+msgstr "incerto"
+
+msgid "I am not sure yet."
+msgstr "Non ne sono ancora sicuro o sicura."
+
+msgid "object"
+msgstr "mi oppongo"
+
+msgid "I object: this does not work for me."
+msgstr "Mi oppongo: per me non funziona."
+
+msgid "comment"
+msgstr "commenta"
+
+msgid "history"
+msgstr "storia"
+
+msgid "propose to remove"
+msgstr "proponi di toglierla"
+
+msgid "This reason has answers under it. Remove them first, or move them."
+msgstr "Questa ragione ha delle risposte sotto. Toglile prima, o spostale."
+
+msgid "Remove this reason? Its history stays, and it can be brought back."
+msgstr "Togliere questa ragione? La sua storia resta, e si può recuperare."
+
+msgid "remove this reason"
+msgstr "togliere questa ragione"
+
+msgid "(moves it)"
+msgstr "(la sposta)"
+
+msgid "proposed by"
+msgstr "proposto da"
+
+msgid "(made for an older text)"
+msgstr "(fatta per un testo precedente)"
+
+msgid "taken by itself %(when)s, if nobody objects"
+msgstr "accettata da sola il %(when)s, se nessuno si oppone"
+
+msgid "take it"
+msgstr "accetta"
+
+msgid "decline"
+msgstr "rifiuta"
+
+msgid "take it back"
+msgstr "ritirala"
+
+msgid "I do not object"
+msgstr "non mi oppongo più"
+
+msgid "I object"
+msgstr "mi oppongo"
+
+msgid "a comment"
+msgstr "un commento"
+
+msgid "send"
+msgstr "invia"
+
+msgid "Your proposal waits for the author."
+msgstr "La tua proposta aspetta chi ha scritto la ragione."
+
+msgid "A reason needs words. To take it away, use \"remove\"."
+msgstr "Una ragione ha bisogno di parole. Per toglierla, usa \"togli\"."
+
+msgid "There is no reason above at the same level to go under."
+msgstr "Non c'è una ragione sopra, allo stesso livello, sotto cui andare."
+
+msgid "This reason already answers the claim."
+msgstr "Questa ragione risponde già all'affermazione."
+
+msgid "A reason has at most 300 characters. Make it shorter, or keep it as a note."
+msgstr "Una ragione ha al massimo 300 caratteri. Accorciala, o lasciala come nota."
+
+msgid "(the reason above these notes was removed)"
+msgstr "(la ragione sopra queste note è stata tolta)"
+
+msgid "has the word"
+msgstr "ha la parola"
+
+msgid "hand %(n)s"
+msgstr "mano %(n)s"
+
+msgid "Start a session first: the quiet round goes to its notes."
+msgstr "Prima inizia una sessione: il giro in silenzio va nelle sue note."
+
+msgid "quiet round"
+msgstr "giro in silenzio"
+
+msgid "Everyone writes alone first. Nobody sees it until the end; then all is shown at once."
+msgstr "Prima ognuno scrive da solo. Nessuno lo vede fino alla fine; poi tutto si mostra insieme."
+
+msgid "show all now"
+msgstr "mostra tutto ora"
+
+msgid "Your thoughts. A line like \"but: …\" or \"because: …\" becomes a reason."
+msgstr "I tuoi pensieri. Una riga come \"ma: …\" o \"perché: …\" diventa una ragione."
+
+msgid "what you write in the quiet round"
+msgstr "ciò che scrivi nel giro in silenzio"
+
+msgid "Ask for the word. Your place in the queue shows to everyone."
+msgstr "Chiedi la parola. Il tuo posto nella fila si vede per tutti."
+
+msgid "move on"
+msgstr "avanti"
+
+msgid "The person who had the word is done: the next one gets it."
+msgstr "Chi aveva la parola ha finito: la prende la persona dopo."
+
+msgid "Three minutes: everyone writes alone, then all is shown at once. It gives room to people who need time."
+msgstr "Tre minuti: ognuno scrive da solo, poi tutto si mostra insieme. Dà spazio a chi ha bisogno di tempo."
+
+msgid "lower my hand"
+msgstr "abbassa la mano"
+
+msgid "raise my hand"
+msgstr "alza la mano"
+
+msgid "not heard yet: %(names)s"
+msgstr "non ancora sentiti: %(names)s"
+
+msgid "not heard yet: %(names)s. Ask them what they think."
+msgstr "non ancora sentiti: %(names)s. Chiedi che cosa pensano."
+
+msgid "%(count)s objection"
+msgid_plural "%(count)s objections"
+msgstr[0] "%(count)s obiezione"
+msgstr[1] "%(count)s obiezioni"
+
+msgid "%(count)s comment"
+msgid_plural "%(count)s comments"
+msgstr[0] "%(count)s commento"
+msgstr[1] "%(count)s commenti"
