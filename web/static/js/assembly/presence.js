@@ -196,7 +196,9 @@
         this.people = {};
         this.tiles = {};
         this.asciiView = storage("klap.live.asciiView") === "1";
-        this.me = {name: options.name, mic: false, cam: "off"};
+        this.me = {name: options.name, mic: false, cam: "off",
+                   uid: options.userId === undefined ? null : options.userId};
+        this.colours = {};
         this.named = options.named !== false;
         this.open = !options.compact;
         this.camTrack = null;
@@ -315,6 +317,7 @@
             this.updateFold();
             this.updateControls();
             this.updateTile("me");
+            this.recolour();
         },
 
         buildDevices: function () {
@@ -458,6 +461,7 @@
                 if (joined.length) {
                     _this.sendState();
                 }
+                _this.recolour();
                 _this.updateStatus();
             });
             room.on("left", this.removePerson.bind(this));
@@ -475,6 +479,8 @@
                 person.name = state.name || person.name;
                 person.hand = state.hand || 0;
                 person.spoke = !!state.spoke;
+                person.uid = state.uid === undefined ? person.uid : state.uid;
+                _this.recolour();
                 _this.updateTile(from);
                 _this.updateAsciiLoop();
                 if (_this.options.onState) {
@@ -591,6 +597,36 @@
             return Object.keys(this.people).length + 1;
         },
 
+        // the colour of a person here ("me" or the id in the room)
+        colourOf: function (id) {
+            return this.colours[id] || null;
+        },
+
+        recolour: function () {
+            if (!assembly.colours) {
+                return;  // a page without colours.js
+            }
+            var _this = this, keys = {me: this.me.uid === null ? "me" : this.me.uid};
+            Object.keys(this.people).forEach(function (id) {
+                var uid = _this.people[id].uid;
+                keys[id] = uid === undefined || uid === null ? "room:" + id : uid;
+            });
+            var colours = assembly.colours.assign(keys), changed = false;
+            Object.keys(colours).forEach(function (id) {
+                if (_this.colours[id] !== colours[id]) {
+                    changed = true;
+                }
+                var tile = _this.tiles[id];
+                if (tile) {
+                    tile.el.style.setProperty("--person", colours[id]);
+                }
+            });
+            this.colours = colours;
+            if (changed && this.options.onColours) {
+                this.options.onColours();
+            }
+        },
+
         removePerson: function (id) {
             delete this.people[id];
             if (this.tiles[id]) {
@@ -600,6 +636,7 @@
                 this.tiles[id].el.remove();
                 delete this.tiles[id];
             }
+            this.recolour();
             this.updateStatus();
         },
 
@@ -890,7 +927,8 @@
         },
 
         sendState: function () {
-            var state = {name: this.me.name, mic: this.me.mic, cam: this.me.cam};
+            var state = {name: this.me.name, mic: this.me.mic, cam: this.me.cam,
+                         uid: this.me.uid};
             if (this.options.extraState) {
                 var extra = this.options.extraState();
                 Object.keys(extra).forEach(function (key) {
@@ -931,6 +969,9 @@
                 tile.vu = el("div", "tile-vu");
                 tile.vu.setAttribute("aria-hidden", "true");
                 tile.el.appendChild(tile.vu);
+                if (this.colours[id]) {
+                    tile.el.style.setProperty("--person", this.colours[id]);
+                }
                 if (me) {
                     tile.el.classList.add("is-me");
                     this.tilesEl.insertBefore(tile.el, this.tilesEl.firstChild);

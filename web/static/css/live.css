@@ -674,7 +674,7 @@
     top: 80px;
     right: 0;
     bottom: 0;
-    width: 168px;
+    width: var(--strip-width, 168px);
     box-sizing: border-box;
     overflow-y: auto;
     padding: 8px 10px 16px;
@@ -826,6 +826,22 @@
     display: flex;
     flex-direction: column;
     gap: 10px;
+}
+
+/* a wide strip is a gallery: as many columns as fit, each tile grows */
+@media (min-width: 861px) {
+    .strip-tiles {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+        align-items: start;
+    }
+}
+
+/* the colour of each person (colours.js): one hairline, nothing more */
+.tile {
+    --person: transparent;
+    border-bottom: 1px solid var(--person);
+    padding-bottom: 3px;
 }
 
 .tile-screen {

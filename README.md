@@ -39,7 +39,7 @@ It uses [chatb](https://r-w-x.org/r/chatb.git) (WebRTC rooms),
 A group gets a space behind a secret link: voice and video, a chat that keeps
 and categorizes files, notes written together like in etherpad, and the history
 of each session, like a wiki. People can bring meeting summaries from
-[anarlog](https://github.com/fastrepl/anarlog), which runs on their own
+[Muesli](https://github.com/Muesli-HQ/muesli), which runs on their own
 computer. See [docs/spaces.md](docs/spaces.md).
 
 ## Running Locally (Docker)

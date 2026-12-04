@@ -1158,3 +1158,21 @@ msgstr "Zieh mich, um es zu verschieben."
 
 msgid "%(minutes)s min %(seconds)s s left"
 msgstr "noch %(minutes)s min %(seconds)s s"
+
+msgid "Make a new link? The old link stops working, and everyone needs the new one."
+msgstr "Einen neuen Link machen? Der alte Link funktioniert nicht mehr, und alle brauchen den neuen."
+
+msgid "open its space"
+msgstr "seinen Raum öffnen"
+
+msgid "fold"
+msgstr "einklappen"
+
+msgid "Fold the people to a thin band. Drag the edge of the band to make the cameras bigger."
+msgstr "Klappt die Personen zu einem schmalen Band ein. Zieh den Rand des Bands, um die Kameras größer zu machen."
+
+msgid "people"
+msgstr "Personen"
+
+msgid "Show the people here and their cameras."
+msgstr "Zeigt die Personen hier und ihre Kameras."

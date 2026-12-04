@@ -33,7 +33,7 @@
         <tbody>
         {% for row in spaces %}
             <tr>
-                <td><a href="{{ row.space.get_absolute_url }}">{{ row.space.name }}</a></td>
+                <td>{% if row.branch %}<span class="group-branch" aria-hidden="true">&nbsp;&nbsp;└ </span>{% endif %}<a href="{{ row.space.get_absolute_url }}">{{ row.space.name }}</a>{% if row.space.branches_on %} <span class="doc-meta">:: {% trans "main space" %}</span>{% endif %}</td>
                 <td><time datetime="{{ row.last|date:"c" }}">{{ row.last|date:"Y-m-d H:i" }}</time></td>
                 <td>{{ row.sessions }}</td>
                 <td>{{ row.documents }}</td>

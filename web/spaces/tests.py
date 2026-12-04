@@ -15,7 +15,7 @@ from django.test.utils import override_settings
 from django.utils.timezone import now
 
 from profiles.models import Profile
-from spaces import anarlog, categorize, filetypes
+from spaces import categorize, filetypes, summary
 from spaces.board import board_svg
 from spaces.models import (ChatMessage, Item, LogEntry, PadRevision, Session,
                            Space, render_markdown)
@@ -102,9 +102,20 @@ Ana: exact words
 """
 
 
-class AnarlogParseTest(TestCase):
+MUESLI = json.dumps({
+    "ok": True, "command": "meetings get",
+    "data": {"id": 42, "title": "Reading at the bookshop",
+             "startedAt": "2026-12-01T18:00:00Z",
+             "formattedNotes": "## Summary\n\nwe read",
+             "rawTranscript": "Ana: exact words",
+             "notesState": "ready"},
+    "meta": {},
+})
+
+
+class SummaryParseTest(TestCase):
     def test_export(self):
-        meeting = anarlog.parse_export(EXPORT)
+        meeting = summary.parse_export(EXPORT)
         self.assertEqual(meeting["title"], u"Assembly")
         self.assertEqual(meeting["external_id"], "meeting-1")
         self.assertTrue(meeting["has_transcript"])
@@ -114,28 +125,32 @@ class AnarlogParseTest(TestCase):
         self.assertNotIn(u"meeting-1", meeting["body"])
 
     def test_transcript_only_when_asked(self):
-        meeting = anarlog.parse_export(EXPORT, include_transcript=True)
+        meeting = summary.parse_export(EXPORT, include_transcript=True)
         self.assertIn(u"exact words", meeting["body"])
 
-    def test_event_keeps_no_email(self):
-        meeting = anarlog.render_event({
-            "meeting": {
-                "id": "m", "title": "T", "started_at": "2026",
-                "summaries": [{"title": "S", "markdown": "done"}],
-                "participants": [{"display_name": "Ana",
-                                  "email": "ana@example.org"}],
-                "action_items": [{"text": "go", "status": "done"}],
-            },
-            "transcript_text": "exact words",
-        })
-        self.assertIn(u"Participants: Ana", meeting["body"])
-        self.assertIn(u"- [x] go", meeting["body"])
-        self.assertNotIn(u"example.org", meeting["body"])
+    def test_muesli_json(self):
+        meeting = summary.parse(MUESLI)
+        self.assertEqual(meeting["title"], u"Reading at the bookshop")
+        self.assertEqual(meeting["external_id"], u"muesli:42")
+        self.assertTrue(meeting["has_transcript"])
+        self.assertIn(u"we read", meeting["body"])
+        self.assertIn(u"2026-12-01", meeting["body"])
         self.assertNotIn(u"exact words", meeting["body"])
+        self.assertIn(u"exact words",
+                      summary.parse(MUESLI, True)["body"])
 
-    def test_event_without_content(self):
-        self.assertIsNone(anarlog.render_event({"meeting": {"id": "m"}}))
-        self.assertIsNone(anarlog.render_event({}))
+    def test_muesli_plain_notes(self):
+        meeting = summary.parse(json.dumps(
+            {"data": {"id": "7", "formattedNotes": "# Talk\n\nsome notes"}}))
+        self.assertEqual(meeting["title"], u"Talk")
+        self.assertIn(u"## Notes\n\nsome notes", meeting["body"])
+        self.assertFalse(meeting["has_transcript"])
+
+    def test_other_json_is_text(self):
+        meeting = summary.parse(u'{"a": 1}')
+        self.assertEqual(meeting["title"], summary.DEFAULT_TITLE)
+        self.assertIsNone(meeting["external_id"])
+
 
 
 class SpaceTestCase(TestCase):
@@ -522,11 +537,11 @@ class PadTest(SpaceTestCase):
         self.assertEqual(response.status_code, 400)
 
 
-class AnarlogImportTest(SpaceTestCase):
+class SummaryImportTest(SpaceTestCase):
     def setUp(self):
-        super(AnarlogImportTest, self).setUp()
+        super(SummaryImportTest, self).setUp()
         self.session = Session.objects.create(space=self.space, title="s")
-        self.import_url = self.url("space_anarlog_import", self.session.pk)
+        self.import_url = self.url("space_summary_import", self.session.pk)
 
     def test_preview_saves_nothing(self):
         data = self.result(self.post(self.import_url, {
@@ -540,7 +555,7 @@ class AnarlogImportTest(SpaceTestCase):
         self.post(self.import_url, {"markdown": EXPORT})
         item = Item.objects.get()
         self.assertEqual((item.kind, item.source, item.session_id),
-                         ("summary", "anarlog", self.session.pk))
+                         ("summary", "import", self.session.pk))
         self.assertNotIn(u"exact words", item.body)
 
     def test_same_meeting_updates_with_history(self):
@@ -552,92 +567,13 @@ class AnarlogImportTest(SpaceTestCase):
         self.assertIn(u"we changed", item.body)
         self.assertEqual(item.revisions.count(), 2)
 
-
-class AnarlogHookTest(SpaceTestCase):
-    SECRET = "whsec_abc"
-
-    def setUp(self):
-        super(AnarlogHookTest, self).setUp()
-        self.space.anarlog_secret = self.SECRET
-        self.space.save()
-        self.session = Session.objects.create(space=self.space, title="s")
-        self.hook = reverse("space_anarlog_hook", args=[self.space.hook_key])
-
-    def event(self, kind="note.enhanced", created=None, summary=u"decided"):
-        return json.dumps({
-            "id": "evt_1", "event": kind,
-            "created_at": created or now().isoformat(),
-            "data": {"meeting": {
-                "id": "m1", "title": "Call",
-                "summaries": [{"title": "S", "markdown": summary}]},
-                "transcript_text": "exact words"},
-        })
-
-    def deliver(self, body, secret=SECRET):
-        signature = "sha256=" + hmac.new(secret, body,
-                                         hashlib.sha256).hexdigest()
-        self.client.cookies.clear()
-        return self.client.post(self.hook, body,
-                                content_type="application/json",
-                                HTTP_X_ANARLOG_SIGNATURE=signature)
-
-    def test_files_in_open_session(self):
-        self.assertEqual(self.deliver(self.event()).status_code, 200)
+    def test_muesli_json_again_updates(self):
+        self.post(self.import_url, {"markdown": MUESLI})
+        self.post(self.import_url,
+                  {"markdown": MUESLI.replace("we read", "we read more")})
         item = Item.objects.get()
-        self.assertEqual(item.session_id, self.session.pk)
-        self.assertNotIn(u"exact words", item.body)
-
-    def test_bad_signature(self):
-        response = self.deliver(self.event(), secret="whsec_wrong")
-        self.assertEqual(response.status_code, 401)
-        self.assertEqual(Item.objects.count(), 0)
-
-    def test_no_signature(self):
-        response = self.client.post(self.hook, self.event(),
-                                    content_type="application/json")
-        self.assertEqual(response.status_code, 401)
-
-    def test_retry_changes_nothing(self):
-        body = self.event()
-        self.deliver(body)
-        self.deliver(body)
-        self.assertEqual(Item.objects.get().revisions.count(), 1)
-
-    def test_later_summary_updates_the_item(self):
-        self.deliver(self.event())
-        self.deliver(self.event(summary=u"better"))
-        item = Item.objects.get()
-        self.assertIn(u"better", item.body)
-        self.assertEqual(item.revisions.count(), 2)
-
-    def test_stale_event(self):
-        old = (now() - timedelta(days=3)).isoformat()
-        self.assertEqual(self.deliver(self.event(created=old)).status_code, 400)
-
-    def test_test_event_files_nothing(self):
-        self.assertEqual(
-            self.deliver(self.event(kind="webhook.test")).status_code, 200)
-        self.assertEqual(Item.objects.count(), 0)
-
-    def test_makes_no_guest_profile(self):
-        before = Profile.objects.count()
-        self.deliver(self.event())
-        self.assertEqual(Profile.objects.count(), before)
-
-    def test_no_secret_no_hook(self):
-        self.space.anarlog_secret = ""
-        self.space.save()
-        self.assertEqual(self.deliver(self.event()).status_code, 404)
-
-    def test_settings_never_show_the_secret(self):
-        url = self.url("space_anarlog_settings")
-        self.assertEqual(self.post(url, {"secret": "nope"}).status_code, 400)
-        self.post(url, {"secret": "whsec_new"})
-        response = self.client.get(self.url("space_detail"))
-        self.assertNotIn("whsec_new", response.content)
-        state = self.client.get(self.url("space_state"))
-        self.assertNotIn("whsec_new", state.content)
-        self.assertTrue(self.result(state)["anarlogHook"])
+        self.assertEqual(item.external_id, u"muesli:42")
+        self.assertIn(u"we read more", item.body)
 
 
 class IceTest(TestCase):
@@ -1054,6 +990,94 @@ class MeetingTest(SpaceTestCase):
             self.assertLessEqual(len(part), 75)
             part.decode("utf-8")  # no broken character
         self.assertEqual(folded.replace(b"\r\n ", b"").decode("utf-8"), line)
+
+
+class DoorAndBranchesTest(SpaceTestCase):
+    """ParaNarra: one shared password, a main space, a space per meeting."""
+
+    def setUp(self):
+        super(DoorAndBranchesTest, self).setUp()
+        from django.contrib.auth.models import Group
+        from django.core.management import call_command
+        from spaces.models import GroupDoor
+        self.group = Group.objects.create(name="ParaNarra")
+        call_command("space_group", "ParaNarra", door="paranarra",
+                     password="door-secret-1", main=self.token,
+                     stdout=open("/dev/null", "w"))
+        self.door = GroupDoor.objects.get()
+        self.space = Space.objects.get(pk=self.space.pk)
+        self.as_someone_else()
+        self.guest = Profile.objects.latest("id")
+
+    def enter(self, password, name=u"Luz", path="/paranarra"):
+        return self.client.post(path, {"password": password, "name": name})
+
+    def test_password_is_kept_as_a_hash(self):
+        self.assertNotIn("door-secret-1", self.door.password)
+        self.assertTrue(self.space.branches_on)
+        self.assertEqual(self.space.group, self.group)
+
+    def test_right_password_joins_the_group_with_own_name(self):
+        self.assertFalse(self.space.can_manage(self.guest))
+        response = self.enter("door-secret-1")
+        self.assertRedirects(response, self.space.get_absolute_url())
+        guest = Profile.objects.get(pk=self.guest.pk)
+        self.assertEqual(guest.first_name, u"Luz")
+        self.assertTrue(self.space.can_manage(guest))
+        # the next visit goes straight in
+        self.assertRedirects(self.client.get("/paranarra"),
+                             self.space.get_absolute_url())
+
+    def test_wrong_password(self):
+        response = self.enter("paranarra")
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(self.space.can_manage(
+            Profile.objects.get(pk=self.guest.pk)))
+
+    def test_too_many_tries(self):
+        for _ in range(10):
+            self.enter("nope", path="/spaces/door/paranarra/")
+        self.assertEqual(self.enter("door-secret-1").status_code, 429)
+
+    def plan(self, space=None, title=u"Reading"):
+        start = now() + timedelta(days=3)
+        return self.post(reverse("space_meeting_new", args=[
+            (space or self.space).token]), {
+            "title": title, "starts_at": start.isoformat(),
+            "ends_at": (start + timedelta(hours=2)).isoformat()})
+
+    def test_a_meeting_in_the_main_space_gets_its_own_space(self):
+        self.enter("door-secret-1")
+        meeting = self.result(self.plan())["meeting"]
+        branch = Space.objects.get(parent=self.space)
+        self.assertEqual(meeting["branch"]["url"], branch.get_absolute_url())
+        self.assertTrue(branch.name.startswith(u"Reading :: "))
+        self.assertEqual(branch.group, self.group)
+        # the calendars send people to the branch
+        self.assertIn(branch.token, meeting["google"])
+        ics = self.client.get(meeting["ics"]).content.replace("\r\n ", "")
+        self.assertIn(branch.token, ics)
+        # the branch has the meeting too, and a way back for members
+        self.assertEqual(branch.meetings.get().title, u"Reading")
+        page = self.client.get(branch.get_absolute_url())
+        self.assertIn(self.space.get_absolute_url(), page.content)
+        # the group page shows it under the main space
+        group_page = self.client.get(reverse("space_group_list",
+                                             args=[self.group.pk]))
+        self.assertIn(branch.name.encode("utf-8"), group_page.content)
+
+    def test_no_way_back_for_a_guest_of_the_branch_only(self):
+        self.enter("door-secret-1")
+        self.plan()
+        branch = Space.objects.get(parent=self.space)
+        self.as_someone_else()
+        page = self.client.get(branch.get_absolute_url())
+        self.assertNotIn(str(self.space.token), page.content)
+
+    def test_an_ordinary_space_makes_no_branch(self):
+        other = Space.objects.create(name="Other")
+        self.plan(space=other)
+        self.assertFalse(Space.objects.filter(parent=other).exists())
 
 
 class ClaimInSpaceTest(SpaceTestCase):

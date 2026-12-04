@@ -61,7 +61,7 @@ class SpaceAdmin(admin.ModelAdmin):
     list_filter = ("group",)
     search_fields = ("name",)
     raw_id_fields = ("creator", "contention")
-    exclude = ("token", "hook_key", "anarlog_secret")
+    exclude = ("token",)
 
 
 class ItemAdmin(admin.ModelAdmin):

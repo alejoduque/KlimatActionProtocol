@@ -192,6 +192,7 @@
         this.doc = null;
         this.parts = {};
         this.nextPart = 0;
+        this.textarea.setAttribute("data-slot", "notes");  // carets.js
         this.bind();
     }
 
@@ -453,6 +454,7 @@
             if (!this.doc || name === "notes") {
                 return null;
             }
+            textarea.setAttribute("data-slot", name);  // carets.js
             return new Binding(this.doc, this.doc.getText(name), textarea);
         },
 

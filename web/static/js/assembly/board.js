@@ -20,6 +20,8 @@
 
     var SVG = "http://www.w3.org/2000/svg",
         ORIGIN = "board",
+        HAND_EVERY = 50,       // ms between two places of our hand
+        HAND_FORGET = 5000,
         CARD_WIDTH = 220,
         LINE_HEIGHT = 18,
         CHAR_WIDTH = 9,          // Courier at 15px
@@ -198,6 +200,7 @@
             var _this = this;
             this.doc = doc;
             this.session = session;
+            Object.keys(this.hands || {}).forEach(this.dropHand, this);
             this.cards = doc.getMap("board-cards");
             this.shapes = doc.getMap("board-shapes");
             this.undo = new Y.UndoManager([this.cards, this.shapes],
@@ -457,6 +460,106 @@
             }
             this.applyView();
             this.keepView();
+        },
+
+        // ------------------------------------------ the hands of the others
+
+        // Where each person points on the board: their pixel hand, in their
+        // colour. The place goes in board units, so each person may zoom
+        // and scroll as they like. Nothing of it is kept.
+        // options: room, colourOf(id), nameOf(id)
+        bindHands: function (options) {
+            var _this = this, element = this.element, room = options.room,
+                last = 0, timer = null, pending = null;
+            this.handOptions = options;
+            this.hands = {};
+            this.handLayer = el("div", "board-hands");
+            this.handLayer.setAttribute("aria-hidden", "true");
+            this.layer.appendChild(this.handLayer);
+
+            function flush() {
+                timer = null;
+                if (pending) {
+                    room.sendFrame("hand", pending, true);
+                    pending = null;
+                    last = Date.now();
+                }
+            }
+
+            function send(data) {
+                data.s = _this.session;
+                pending = data;
+                if (!timer) {
+                    timer = setTimeout(flush, Math.max(0, HAND_EVERY - (Date.now() - last)));
+                }
+            }
+
+            element.addEventListener("pointermove", function (event) {
+                if (_this.doc && _this.visible) {
+                    var p = _this.point(event);
+                    send({x: Math.round(p.x), y: Math.round(p.y)});
+                }
+            });
+            element.addEventListener("pointerleave", function () {
+                if (_this.doc) {
+                    send({x: null});
+                }
+            });
+
+            room.on("hand", function (from, data) {
+                if (!data || data.s !== _this.session || typeof data.x !== "number" ||
+                        typeof data.y !== "number" || !isFinite(data.x) || !isFinite(data.y)) {
+                    _this.dropHand(from);
+                    return;
+                }
+                _this.showHand(from, data.x, data.y);
+            });
+            room.on("left", function (id) {
+                _this.dropHand(id);
+            });
+            setInterval(function () {
+                var now = Date.now();
+                Object.keys(_this.hands).forEach(function (id) {
+                    if (now - _this.hands[id].at > HAND_FORGET) {
+                        _this.dropHand(id);
+                    }
+                });
+            }, 1000);
+        },
+
+        showHand: function (id, x, y) {
+            var hand = this.hands[id];
+            if (!hand) {
+                hand = this.hands[id] = {el: el("div", "board-hand")};
+                hand.el.appendChild(handIcon());
+                hand.name = el("span", "board-hand-name");
+                hand.el.appendChild(hand.name);
+                this.handLayer.appendChild(hand.el);
+            }
+            hand.at = Date.now();
+            hand.el.style.left = x + "px";
+            hand.el.style.top = y + "px";
+            this.colourHand(id);
+        },
+
+        colourHand: function (id) {
+            var hand = this.hands && this.hands[id], options = this.handOptions;
+            if (hand) {
+                hand.el.style.setProperty("--person", options.colourOf(id) || "var(--paper)");
+                hand.name.textContent = options.nameOf(id) || "";
+            }
+        },
+
+        // the colours changed (someone came or left)
+        recolourHands: function () {
+            Object.keys(this.hands || {}).forEach(this.colourHand, this);
+        },
+
+        dropHand: function (id) {
+            if (this.hands && this.hands[id]) {
+                this.hands[id].el.remove();
+                delete this.hands[id];
+            }
         },
 
         // from a pointer event to board units

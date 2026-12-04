@@ -5,6 +5,7 @@ import os
 import uuid
 
 from django.conf import settings
+from django.contrib.auth.hashers import check_password, make_password
 from django.contrib.auth.models import Group
 from django.core.urlresolvers import reverse
 from django.db import models
@@ -40,11 +41,11 @@ RELATIONS = frozenset(PREMISE_CLASSES.values())
 FILE_KINDS = (FILE, SCREENSHOT, PDF)
 TEXT_KINDS = (TEXT, SUMMARY)
 
-SOURCE_UPLOAD, SOURCE_CHAT, SOURCE_ANARLOG = "upload", "chat", "anarlog"
+SOURCE_UPLOAD, SOURCE_CHAT, SOURCE_IMPORT = "upload", "chat", "import"
 ITEM_SOURCES = (
     (SOURCE_UPLOAD, _("library")),
     (SOURCE_CHAT, _("chat")),
-    (SOURCE_ANARLOG, _("anarlog")),
+    (SOURCE_IMPORT, _("meeting summary")),
 )
 
 
@@ -100,12 +101,14 @@ class Space(models.Model):
                               on_delete=models.SET_NULL,
                               related_name="spaces")
     created_at = models.DateTimeField(default=now)
-    # where anarlog delivers its events, apart from the link of the space
-    hook_key = models.CharField(max_length=32, unique=True, default=new_token)
-    anarlog_secret = models.CharField(max_length=255, blank=True)
-    anarlog_transcripts = models.BooleanField(default=False)
     # the claim was made from this space: its keepers may change its title
     owns_claim = models.BooleanField(default=False)
+    # a branch: the space of one planned meeting of a main space
+    parent = models.ForeignKey("self", null=True, blank=True,
+                               on_delete=models.SET_NULL,
+                               related_name="branches")
+    # a main space: each meeting planned in it gets a space of its own
+    branches_on = models.BooleanField(default=False)
 
     def __str__(self):
         return self.name
@@ -207,7 +210,7 @@ class Item(models.Model):
                                         related_name="items")
     # JSON list; what categorize.suggest found when the item was added
     suggested = models.TextField(blank=True, default="[]")
-    # the same meeting from anarlog updates its item and does not add another
+    # the same meeting imported again updates its item and does not add another
     external_id = models.CharField(max_length=120, null=True, blank=True)
     relation = models.CharField(max_length=16, blank=True, default="")
     created_at = models.DateTimeField(default=now)
@@ -391,10 +394,17 @@ class Meeting(models.Model):
     session = models.ForeignKey(Session, null=True, blank=True,
                                 on_delete=models.SET_NULL,
                                 related_name="meetings")
+    # the space of this meeting, when it was planned in a main space
+    branch = models.ForeignKey(Space, null=True, blank=True,
+                               on_delete=models.SET_NULL, related_name="+")
     created_at = models.DateTimeField(default=now)
 
     class Meta:
         ordering = ["starts_at", "id"]
+
+    def url_space(self):
+        """The space the calendars send people to."""
+        return self.branch or self.space
 
     def __str__(self):
         return self.title
@@ -434,3 +444,28 @@ def slots_of(revision):
             return dict((name, text) for name, text in found.items()
                         if isinstance(text, basestring))
     return {"notes": revision.text or u""}
+
+
+@python_2_unicode_compatible
+class GroupDoor(models.Model):
+    """
+    The way into a group with one shared password, for example
+    /paranarra. Whoever gives the password joins the group with the account
+    of their own browser, so each person keeps their own name. Only the
+    hash of the password is kept.
+    """
+    group = models.OneToOneField(Group, related_name="door")
+    slug = models.SlugField(max_length=40, unique=True)
+    password = models.CharField(max_length=128)
+    main_space = models.ForeignKey(Space, null=True, blank=True,
+                                   on_delete=models.SET_NULL,
+                                   related_name="+")
+
+    def __str__(self):
+        return self.slug
+
+    def set_password(self, raw):
+        self.password = make_password(raw)
+
+    def check_password(self, raw):
+        return bool(raw) and check_password(raw, self.password)

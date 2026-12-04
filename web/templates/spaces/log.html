@@ -59,7 +59,8 @@
             {% elif entry.action == "summary_updated" %}{% trans "updated the summary" %}
             {% elif entry.action == "notes_on" %}{% trans "said that they are taking notes" %}
             {% elif entry.action == "notes_off" %}{% trans "stopped taking notes" %}
-            {% elif entry.action == "anarlog_connected" %}{% trans "connected anarlog" %}
+            {% elif entry.action == "door_opened" %}{% trans "came in with the password of the group" %}
+            {% elif entry.action == "branch_created" %}{% trans "made the space of a planned meeting" %}
             {% else %}{{ entry.action }}{% endif %}
             {% if entry.detail %}:: {{ entry.detail }}{% endif %}
         </li>

@@ -9,6 +9,7 @@ from blog.sitemaps import BlogSitemap
 from i18n.views import set_language
 from nouns.views import ChannelDetail
 from profiles.sitemaps import ProfileSitemap
+from spaces.views import DoorView
 from premises.sitemaps import ArgumentSitemap, PremiseSitemap
 
 admin.autodiscover()
@@ -30,6 +31,9 @@ urlpatterns = patterns('',
         name='javascript_catalog'),
     # before the claims: their addresses take any word
     url(r'^spaces/', include('spaces.urls')),
+    # the door of ParaNarra, before the claims take every short address
+    url(r'^paranarra/?$', DoorView.as_view(), {'slug': 'paranarra'},
+        name='paranarra_door'),
     url(r'^', include('newsfeed.urls')),
     url(r'^', include('premises.urls')),
     url(r'^', include('profiles.urls')),

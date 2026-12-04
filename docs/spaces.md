@@ -24,6 +24,16 @@ There are no accounts. Whoever has the link is in the group. Make one at
   windows of WhatsApp or Instagram cannot use devices at all). Each tile has a
   sound meter, so people see that sound arrives; "no connection" on a tile
   means the server needs TURN (see below).
+- **The people strip** (wide screens). Drag its left edge to make the cameras
+  bigger: when it is wide, the tiles make a gallery, as many columns as fit,
+  and grow with the strip. Double-click the edge, or press "fold", to fold it
+  to a thin band; "people" opens it again. The width stays in that browser.
+- **A colour for each person.** The only colour in KLAP marks people: a
+  pastel hairline under their tile, a blinking block where they write in the
+  notes (yours too: it is your prompt), and their pixel hand on the board. The
+  colour comes from the account of the browser, so it stays the same after a
+  reload; when two people here would share one, the later one takes the next
+  free colour. Carets and hands go peer to peer and are never kept.
 - **The page.** The notes and the documents side by side (one under the other
   on a phone), and the chat as a band under them. Drag a handle, or use the
   arrow keys on it, to change a size; double-click it to fold. "notes only" and
@@ -38,7 +48,7 @@ There are no accounts. Whoever has the link is in the group. Make one at
 - **The top line.** The name of the space, the meeting, and two menus:
   "save" (notes as .md, meeting as .zip, PDF, everything as .zip, copy all
   as text) and "more" (rename, the secret link, history, the claim on the
-  map, files, end the meeting, planned meetings, anarlog).
+  map, files, end the meeting, planned meetings, meeting summaries).
 - **Notes.** One text per session, edited by all at once: the claim of the
   session. Each document that someone adds to the open session (a file, a
   text, a link in the chat) gets a line `- [title](#doc-ID)` at the end; a
@@ -164,6 +174,27 @@ python manage.py space_group ParaNarra --keep TOKEN   # an existing space
 python manage.py space_group ParaNarra                # members and spaces
 ```
 
+**A door with one password.** A group can also have a door, so its people
+need no account of their own: whoever gives the shared password joins the group
+with the account of their browser, and keeps their own name (and colour).
+
+```sh
+python manage.py space_group ParaNarra --door paranarra --password PASSWORD --main new
+python manage.py space_group ParaNarra --main TOKEN    # another main space
+python manage.py space_group ParaNarra --password NEW  # a new password
+```
+
+- The door is `/spaces/door/<slug>/`; ParaNarra also has the short `/paranarra`.
+  It asks for a name and the password, then goes to the main space. Only the
+  hash of the password is kept. After 10 wrong passwords from one address it
+  waits 10 minutes (per server process: the cache is in memory).
+- **Branches.** In the main space, each planned meeting gets a space of its
+  own, "title :: date", kept by the same group, with the same claim. The
+  meeting is in the calendar of both spaces, and its Google Calendar link and
+  .ics lead to the branch. The branch shows "← ParaNarra" to members only, so
+  a guest of one meeting does not get the link of the main space.
+  `/spaces/group/<id>/` shows the branches under the main space.
+
 - Members log in at `/login`. `/spaces/group/<id>/` lists the spaces of the
   group with their links, activity, documents, removed ones and "download all
   (.zip)"; only members see it.
@@ -176,41 +207,42 @@ python manage.py space_group ParaNarra                # members and spaces
   "remove"), and the history, sessions and versions to read. Only a superuser
   can delete stored files for good.
 
-## Meeting summaries with anarlog
+## Meeting summaries with Muesli
 
-[Anarlog](https://github.com/fastrepl/anarlog) is a note taker that each person
-installs on their own computer. No part of it runs on the KLAP server, and KLAP
-cannot start it or see it. The panel "meeting summaries with anarlog" guides
-people through it:
+[Muesli](https://github.com/Muesli-HQ/muesli) (free software, MIT) is a note
+taker that each person installs on their own Mac with Apple Silicon (macOS
+14.2 or newer). It records the sound of the computer and writes the words on
+the computer, without a bot in the call. No part of it runs on the KLAP server,
+and KLAP cannot start it or see it. The panel "meeting summaries with Muesli"
+guides people through it:
 
-1. Install it, and check in a test call that it hears the other people.
+1. Install it (`brew install --cask muesli`, or the download), choose a local
+   model for summaries (Ollama or LM Studio) if nothing should leave the
+   computer, and check in a test call that it hears the other people.
 2. Ask everyone, then press "I'm taking notes". All people in the space see
    this, also those who arrive later, and it stays in the history. It is a
    statement by that person: KLAP cannot check it.
-3. Export the meeting as Markdown and drop or paste it in the panel:
+3. Export the meeting as Markdown and drop or paste it in the panel, or paste
+   what the command line gives:
 
    ```sh
-   anarlog meetings export MEETING_ID --format markdown --output meeting.md
+   muesli-cli meetings get MEETING_ID | pbcopy
    ```
 
-Transcripts have the exact words of everyone, so they stay out unless the
-person selects the box. Exporting the same meeting again updates its summary,
-with history.
+   Its JSON (`data.formattedNotes`, `data.rawTranscript`) becomes the same
+   summary as the Markdown. Any other text works too: then it is the summary.
 
-**Automatically, with a webhook.** In anarlog: Settings, Developers, Webhooks.
-Add the address from the panel and paste anarlog's secret (`whsec_…`) in the
-panel. The address must be `https://`. Events only arrive while anarlog is open;
-events from when it is closed are lost. KLAP checks the signature of each
-event, and keeps participants' names but not their email addresses.
+Transcripts have the exact words of everyone, so they stay out unless the
+person selects the box. Bringing the same meeting again (the same `- ID:` in
+the Markdown, or the same Muesli id) updates its summary, with history. There
+is no webhook: a summary only arrives when a person brings it.
 
 ## How it is built
 
 ```
 browser ── HTTPS ──────────► Django        spaces, chat, files, notes, history
    ├─── WebSocket /_rooms ─► klap-realtime "look again", notes edits, signalling
-   └─── WebRTC (mesh) ─────► browsers      voice, video, ascii
-
-anarlog (on a computer) ── HTTPS, signed ─► Django (optional)
+   └─── WebRTC (mesh) ─────► browsers      voice, video, ascii, carets, hands
 ```
 
 - `web/spaces/` is the Django app. `static/js/assembly/space.js` is the page.

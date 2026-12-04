@@ -7,18 +7,20 @@
 {% block extra-meta %}
     <meta name="robots" content="noindex, nofollow">
     <meta name="referrer" content="same-origin">
-    <link rel="stylesheet" href="{% static "css/live.css" %}?v=19" />
-    <link rel="stylesheet" href="{% static "css/spaces.css" %}?v=9" />
+    <link rel="stylesheet" href="{% static "css/live.css" %}?v=20" />
+    <link rel="stylesheet" href="{% static "css/spaces.css" %}?v=10" />
 {% endblock %}
 
 {% block body-attrs %} id="space-page"{% endblock %}
 
 {% block content %}
 <aside id="live-strip" class="live-strip space-strip" aria-label="{% trans "people in this space" %}"></aside>
+<div id="strip-split" class="strip-split" role="separator" aria-orientation="vertical" aria-controls="live-strip" tabindex="0" aria-label="{% trans "the edge of the people: drag it, or use the arrow keys; double-click folds it" %}" title="{% trans "Drag to make the cameras bigger or smaller. Double-click to fold." %}"></div>
 <div class="space" id="space">
     <noscript><p>{% trans "A space needs JavaScript." %}</p></noscript>
 
     <div class="space-top">
+        {% if parent %}<a class="space-parent" href="{{ parent.get_absolute_url }}" title="{% trans "the main space" %}">&larr; {{ parent.name }}</a>{% endif %}
         <h2 id="space-name">{{ space.name }}</h2>
         <form id="space-rename-form" class="space-rename" hidden>
             <input id="space-rename-input" maxlength="120" aria-label="{% trans "name of the space" %}" required>
@@ -83,13 +85,15 @@
                 </p>
                 <p class="doc-meta">{% trans "In Google Calendar: Other calendars, +, From URL, and paste it. Google reads it again only every few hours. The address and each meeting carry the secret link of this space: whoever has them can enter." %}</p>
             </details>
-            <details class="anarlog">
-                <summary>{% trans "meeting summaries with anarlog" %}</summary>
-                <p>{% blocktrans trimmed %}<a href="https://anarlog.so/download" target="_blank" rel="noopener noreferrer">Anarlog</a> is free software that you install on your computer. It records the sound of your computer, writes the words and makes a summary, without a bot in the call. KLAP cannot start it or see it. KLAP only receives the summary, when you give it.{% endblocktrans %}</p>
-                <ol class="anarlog-steps">
+            <details class="summary-import">
+                <summary>{% trans "meeting summaries with Muesli" %}</summary>
+                <p>{% blocktrans trimmed %}<a href="https://muesli.works" target="_blank" rel="noopener noreferrer">Muesli</a> is free software for a Mac with Apple Silicon (macOS 14.2 or newer). It records the sound of your computer and writes the words on your computer, without a bot in the call. KLAP cannot start it or see it. KLAP only receives the summary, when you give it.{% endblocktrans %}</p>
+                <ol class="summary-steps">
                     <li>
                         <strong>{% trans "Install" %}.</strong>
-                        {% blocktrans trimmed %}Get <a href="https://anarlog.so/download" target="_blank" rel="noopener noreferrer">anarlog for macOS, Windows or Linux</a>, and choose a local model if nothing should leave your computer. Check in a test call that it hears the other people, not only you.{% endblocktrans %}
+                        {% blocktrans trimmed %}Get <a href="https://github.com/Muesli-HQ/muesli/releases" target="_blank" rel="noopener noreferrer">Muesli</a>, or in the Terminal:{% endblocktrans %}
+                        <code>brew install --cask muesli</code>
+                        {% trans "For the summary, choose a local model (Ollama or LM Studio) if nothing should leave your computer. Check in a test call that it hears the other people, not only you." %}
                     </li>
                     <li>
                         <strong>{% trans "Before you record" %}.</strong>
@@ -101,27 +105,19 @@
                     </li>
                     <li>
                         <strong>{% trans "Bring the summary here" %}.</strong>
-                        {% trans "In anarlog, export the meeting as Markdown, and drop the file here or paste the text. With its command line:" %}
-                        <code>anarlog meetings export MEETING_ID --format markdown --output meeting.md</code>
-                        <div id="anarlog-drop" class="anarlog-drop">
-                            <input type="file" id="anarlog-file" accept=".md,.markdown,.txt,text/markdown,text/plain" aria-label="{% trans "the Markdown file" %}">
-                            <textarea id="anarlog-markdown" rows="5" placeholder="{% trans "or paste the Markdown here" %}" aria-label="{% trans "the Markdown of the meeting" %}"></textarea>
+                        {% trans "In Muesli, export the meeting as Markdown, and drop the file here or paste the text. Or paste what its command line gives:" %}
+                        <code>muesli-cli meetings get MEETING_ID | pbcopy</code>
+                        <div id="summary-drop" class="summary-drop">
+                            <input type="file" id="summary-file" accept=".md,.markdown,.txt,.json,text/markdown,text/plain,application/json" aria-label="{% trans "the file of the summary" %}">
+                            <textarea id="summary-text" rows="5" placeholder="{% trans "or paste the summary here" %}" aria-label="{% trans "the text of the summary" %}"></textarea>
                         </div>
-                        <p id="anarlog-transcript-line" hidden>
-                            <label><input type="checkbox" id="anarlog-transcript"> {% trans "also keep the transcript, with the exact words of everyone. Everyone with the link can read it." %}</label>
+                        <p id="summary-transcript-line" hidden>
+                            <label><input type="checkbox" id="summary-transcript"> {% trans "also keep the transcript, with the exact words of everyone. Everyone with the link can read it." %}</label>
                         </p>
-                        <div id="anarlog-preview" class="document-text"></div>
-                        <button type="button" id="anarlog-import" disabled>{% trans "file in this session" %}</button>
+                        <div id="summary-preview" class="document-text"></div>
+                        <button type="button" id="summary-import" disabled>{% trans "file in this session" %}</button>
                     </li>
                 </ol>
-                <details class="anarlog-hook">
-                    <summary>{% trans "or file summaries automatically" %} :: <span id="anarlog-hook-state"></span></summary>
-                    <p>{% trans "In anarlog: Settings, Developers, Webhooks. Add this address (the site must use https). Anarlog shows a secret one time: paste it here. Summaries arrive while anarlog is open, in the session that is open here, or else in the latest one." %}</p>
-                    <p><input id="anarlog-hook-url" readonly aria-label="{% trans "the webhook address" %}"></p>
-                    <p><input id="anarlog-hook-secret" autocomplete="off" placeholder="whsec_…" aria-label="{% trans "the secret of anarlog" %}"></p>
-                    <p><label><input type="checkbox" id="anarlog-hook-transcript"> {% trans "also keep transcripts" %}</label></p>
-                    <button type="button" id="anarlog-hook-save">{% trans "connect" %}</button>
-                </details>
             </details>
             </div>
         </details>
@@ -311,16 +307,18 @@
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/ascii.js" %}"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/room.js" %}?v=4"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/devices.js" %}?v=1"></script>
-<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/presence.js" %}?v=5"></script>
+<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/colours.js" %}?v=1"></script>
+<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/presence.js" %}?v=6"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/lib/yjs-13.6.27.min.js" %}"></script>
-<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/pad.js" %}?v=5"></script>
+<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/pad.js" %}?v=6"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/split.js" %}?v=1"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/moves.js" %}?v=3"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/dates.js" %}?v=1"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/outline.js" %}?v=2"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/together.js" %}?v=2"></script>
-<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/board.js" %}?v=3"></script>
-<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/space.js" %}?v=9"></script>
+<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/board.js" %}?v=4"></script>
+<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/carets.js" %}?v=1"></script>
+<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/space.js" %}?v=10"></script>
 <script type="text/javascript">
     new arguman.assembly.Space({{ space_config|safe }}).start();
 </script>

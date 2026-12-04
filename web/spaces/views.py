@@ -2,7 +2,6 @@
 import base64
 import binascii
 import hashlib
-import hmac
 import json
 import re
 import urllib
@@ -19,10 +18,8 @@ from django.http import Http404, HttpResponse, StreamingHttpResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.dateparse import parse_datetime
-from django.utils.decorators import method_decorator
-from django.utils.timezone import now
+from django.utils.timezone import localtime, now
 from django.utils.translation import get_language, ugettext as _
-from django.views.decorators.csrf import csrf_exempt
 from django.views.generic import View
 
 from markdown2 import markdown
@@ -31,12 +28,13 @@ from main.ice import ice_servers
 from premises.constants import MAX_PREMISE_CONTENT_LENGTH
 from premises.models import (Contention, PREMISE_CLASSES, PREMISE_HELP,
                              PREMISE_TYPES)
-from spaces import anarlog, calendar, categorize, export, filetypes
+from spaces import calendar, categorize, export, filetypes, summary
 from spaces.board import session_board
 from spaces.export import Export
-from spaces.models import (Category, ChatMessage, Item, LogEntry, Meeting,
+from spaces.models import (Category, ChatMessage, GroupDoor, Item, LogEntry,
+                           Meeting,
                            PadRevision, RELATIONS, Session, Space, TEXT_KINDS,
-                           ITEM_KINDS, MAX_NAME_LENGTH, SOURCE_ANARLOG,
+                           ITEM_KINDS, MAX_NAME_LENGTH, SOURCE_IMPORT,
                            SOURCE_CHAT, SOURCE_UPLOAD, SUMMARY, TEXT, URL,
                            SessionReason, slots_of, groups_of, in_group, name_of,
                            render_markdown)
@@ -54,8 +52,9 @@ MEETING_AHEAD = timedelta(days=2 * 366)
 # "start" a session with a planned meeting from this long before it
 MEETING_EARLY = timedelta(hours=1)
 MIN_PAD_SAVE_SECONDS = 5
-MAX_HOOK_BODY = 8 * 1024 * 1024
-MAX_HOOK_AGE = timedelta(days=1)
+# wrong passwords at a door, per address, before it waits
+DOOR_TRIES = 10
+DOOR_WAIT = 600  # seconds
 PAGE_SIZE = 100
 
 LINK = re.compile(r"https?://[^\s<>\"']+", re.I)
@@ -161,8 +160,16 @@ class SpaceView(View):
     def space_url(self):
         return self.request.build_absolute_uri(self.space.get_absolute_url())
 
+    def meeting_url(self, meeting):
+        """Where the calendars send people: the space of the meeting."""
+        return self.request.build_absolute_uri(
+            meeting.url_space().get_absolute_url())
+
     def meeting_data(self, meeting):
+        branch = meeting.branch
         return {
+            "branch": {"name": branch.name,
+                       "url": branch.get_absolute_url()} if branch else None,
             "id": meeting.pk,
             "title": meeting.title,
             "starts_at": meeting.starts_at.isoformat(),
@@ -170,7 +177,7 @@ class SpaceView(View):
             "note": meeting.note,
             "session": meeting.session_id,
             "author": meeting.created_by_name,
-            "google": calendar.google_link(meeting, self.space_url()),
+            "google": calendar.google_link(meeting, self.meeting_url(meeting)),
             "ics": reverse("space_meeting_ics",
                            args=[self.space.token, meeting.pk]),
         }
@@ -257,6 +264,8 @@ class SpaceDetailView(SpaceView):
             "iceServers": ice_servers(request.user),
             "csrfToken": get_token(request),
             "name": name_of(request.user),
+            # the account of this browser: the same colour in every tab
+            "userId": request.user.pk,
             # a guest without a name is asked for one before the chat
             "named": bool(request.user.first_name),
             "maxFileBytes": settings.SPACE_MAX_FILE_BYTES,
@@ -273,8 +282,6 @@ class SpaceDetailView(SpaceView):
             "group": space.group.name if space.group else None,
             "groups": [{"id": group.pk, "name": group.name}
                        for group in groups_of(request.user)],
-            "hookUrl": request.build_absolute_uri(
-                reverse("space_anarlog_hook", args=[space.hook_key])),
             "urls": {
                 "state": url("space_state"),
                 "name": url("space_name"),
@@ -304,8 +311,7 @@ class SpaceDetailView(SpaceView):
                 "pad": per_session("space_pad"),
                 "padRevisions": per_session("space_pad_revisions"),
                 "takingNotes": per_session("space_taking_notes"),
-                "anarlogImport": per_session("space_anarlog_import"),
-                "anarlogSettings": url("space_anarlog_settings"),
+                "summaryImport": per_session("space_summary_import"),
                 "log": url("space_log"),
                 "claim": url("space_claim"),
                 "claimEdit": url("space_claim_edit"),
@@ -323,8 +329,12 @@ class SpaceDetailView(SpaceView):
         # the address shows the name of the space as it is now
         if (self.slug or u"") != self.space.slug:
             return redirect(self.space.get_absolute_url())
+        parent = self.space.parent
         return render(request, "spaces/space.html", {
             "space": self.space,
+            # the way back to the main space, for those who keep it
+            "parent": parent if parent and parent.can_manage(request.user)
+            else None,
             "space_config": script_json(self.config()),
         })
 
@@ -381,7 +391,6 @@ class SpaceStateView(SpaceView):
             "categories": self.category_names(),
             "usedBytes": space.used_bytes(),
             "maxBytes": settings.SPACE_MAX_BYTES,
-            "anarlogHook": bool(space.anarlog_secret),
             # what is still to come, and what started in the last hours
             "meetings": [self.meeting_data(meeting) for meeting in
                          space.meetings.filter(
@@ -415,6 +424,7 @@ class SessionCreateView(SpaceView):
         if str(data.get("meeting", "")).isdigit():
             meeting = self.space.meetings.filter(
                 pk=int(data["meeting"]), session__isnull=True,
+                branch__isnull=True,
                 starts_at__lte=now() + MEETING_EARLY).first()
         if not isinstance(title, basestring) or not title.strip():
             title = meeting.title if meeting else \
@@ -524,13 +534,38 @@ class MeetingCreateView(SpaceView):
         note = data.get("note") if isinstance(data.get("note"),
                                               basestring) else u""
         name = self.visitor_name(data.get("name"))
-        meeting = Meeting.objects.create(
-            space=self.space, title=title.strip()[:MAX_TITLE],
-            starts_at=starts, ends_at=ends, note=note.strip()[:2000],
-            created_by=request.user, created_by_name=name)
+        fields = dict(title=title.strip()[:MAX_TITLE], starts_at=starts,
+                      ends_at=ends, note=note.strip()[:2000],
+                      created_by=request.user, created_by_name=name)
+        branch = None
+        if self.space.branches_on:
+            branch = self.make_branch(fields)
+        meeting = Meeting.objects.create(space=self.space, branch=branch,
+                                         **fields)
         self.log("meeting_planned", u"%s :: %s" % (
             meeting.title, meeting.starts_at.isoformat()), name=name)
         return json_response({"meeting": self.meeting_data(meeting)})
+
+
+    def make_branch(self, fields):
+        """
+        The space of a meeting planned in a main space: same group and
+        claim, a link back, and the meeting itself, so that it starts there
+        and is in the calendar of the branch too.
+        """
+        space = self.space
+        when = localtime(fields["starts_at"]).strftime("%Y-%m-%d")
+        branch = Space.objects.create(
+            name=(u"%s :: %s" % (fields["title"], when))[:MAX_SPACE_NAME],
+            creator=self.request.user, contention=space.contention,
+            group=space.group, parent=space)
+        Meeting.objects.create(space=branch, **fields)
+        LogEntry.objects.create(space=branch, actor=self.request.user,
+                                actor_name=fields["created_by_name"],
+                                action="space_created", detail=branch.name)
+        self.log("branch_created", branch.name,
+                 name=fields["created_by_name"])
+        return branch
 
 
 class MeetingRemoveView(SpaceView):
@@ -557,7 +592,7 @@ class MeetingIcsView(SpaceView):
     def get(self, request, pk):
         meeting = get_object_or_404(Meeting, space=self.space, pk=pk)
         return calendar_response(
-            calendar.ics([meeting], self.space.name, self.space_url(),
+            calendar.ics([meeting], self.space.name, self.meeting_url,
                          request.get_host()),
             "%s.ics" % export.slug(meeting.title, u"meeting"))
 
@@ -570,7 +605,8 @@ class SpaceCalendarView(SpaceView):
         meetings = self.space.meetings.filter(
             ends_at__gte=now() - timedelta(days=90))
         return calendar_response(calendar.ics(
-            meetings, self.space.name, self.space_url(), request.get_host()))
+            meetings.select_related("branch"), self.space.name,
+            self.meeting_url, request.get_host()))
 
 
 class TakingNotesView(SpaceView):
@@ -810,16 +846,68 @@ class SpaceGroupView(SpaceView):
         return json_response({"group": group.name if group else None})
 
 
+class DoorView(View):
+    """
+    The way into a group with its shared password (for example
+    /paranarra). The account of this browser joins the group, with the name
+    the person gives, and goes to the main space of the group.
+    """
+    template = "spaces/door.html"
+
+    def page(self, door, status=200, error=None):
+        response = render(self.request, self.template, {
+            "door": door, "error": error,
+            "member": in_group(self.request.user, door.group_id),
+        }, status=status)
+        response["Referrer-Policy"] = "same-origin"
+        response["X-Robots-Tag"] = "noindex, nofollow"
+        return response
+
+    def get(self, request, slug):
+        door = get_object_or_404(GroupDoor, slug=slug)
+        if in_group(request.user, door.group_id) and door.main_space:
+            return redirect(door.main_space)
+        return self.page(door)
+
+    def post(self, request, slug):
+        door = get_object_or_404(GroupDoor, slug=slug)
+        key = "spaces:door:%s:%s" % (door.pk, client_ip(request))
+        if (cache.get(key) or 0) >= DOOR_TRIES:
+            return self.page(door, 429, _(
+                "Too many wrong passwords from this address. Wait ten "
+                "minutes, then try again."))
+        if not door.check_password(request.POST.get("password", "")):
+            cache.add(key, 0, DOOR_WAIT)
+            try:
+                cache.incr(key)
+            except ValueError:
+                pass
+            return self.page(door, 403, _("This is not the password."))
+        cache.delete(key)
+        request.user.groups.add(door.group)
+        name = request.POST.get("name", "").strip()[:MAX_NAME_LENGTH]
+        if name and request.user.first_name != name:
+            request.user.first_name = name
+            request.user.save(update_fields=["first_name"])
+        if door.main_space:
+            LogEntry.objects.create(space=door.main_space, actor=request.user,
+                                    actor_name=name_of(request.user),
+                                    action="door_opened",
+                                    detail=door.group.name)
+            return redirect(door.main_space)
+        return redirect("space_group_list", door.group_id)
+
+
 class GroupSpacesView(View):
     """The spaces a group keeps, for its members: their links, what is in
     them, and what was removed. The place to find a lost link."""
 
     def get(self, request, group_id):
         group = get_object_or_404(groups_of(request.user), pk=group_id)
-        spaces = []
+        rows = {}
         for space in group.spaces.order_by("-created_at"):
             last = space.log.order_by("-created_at").first()
-            spaces.append({
+            rows[space.pk] = {
                 "space": space,
                 "sessions": space.sessions.count(),
                 "documents": space.items.filter(
@@ -828,7 +916,20 @@ class GroupSpacesView(View):
                     removed_at__isnull=False).count(),
                 "used": space.used_bytes(),
                 "last": last.created_at if last else space.created_at,
-            })
+            }
+        # each branch under its main space, the newest meeting first
+        spaces = []
+        for row in sorted(rows.values(), key=lambda row: row["last"],
+                          reverse=True):
+            if row["space"].parent_id in rows:
+                continue
+            spaces.append(row)
+            branches = [other for other in rows.values()
+                        if other["space"].parent_id == row["space"].pk]
+            for branch in sorted(branches, key=lambda other: (
+                    other["space"].created_at), reverse=True):
+                branch["branch"] = True
+                spaces.append(branch)
         response = render(request, "spaces/group.html", {
             "group": group, "spaces": spaces,
             "groups": groups_of(request.user),
@@ -1027,8 +1128,8 @@ class PadRevisionView(SpaceView):
 
 def file_meeting(space, session, meeting, name, actor=None):
     """
-    Adds a meeting from anarlog to the space, or updates the one it already
-    gave. Returns the item, or None when nothing is different.
+    Adds a meeting summary to the space, or updates the one that came
+    before from the same meeting. Returns the item, or None when nothing is different.
     """
     external_id = meeting.get("external_id")
     item = None
@@ -1045,7 +1146,7 @@ def file_meeting(space, session, meeting, name, actor=None):
     else:
         item = Item.objects.create(
             space=space, session=session, author=actor, author_name=name,
-            kind=SUMMARY, source=SOURCE_ANARLOG, external_id=external_id,
+            kind=SUMMARY, source=SOURCE_IMPORT, external_id=external_id,
             title=meeting["title"][:255], body=meeting["body"],
             suggested=json.dumps(categorize.suggest(
                 list(space.categories.values_list("name", flat=True)),
@@ -1058,10 +1159,11 @@ def file_meeting(space, session, meeting, name, actor=None):
     return item
 
 
-class AnarlogImportView(SpaceView):
+class SummaryImportView(SpaceView):
     """
-    The Markdown export of anarlog, dropped or pasted in the session. With
-    "preview" it only says what would be filed.
+    A meeting summary from a program on someone's computer (Muesli: its
+    Markdown export or the JSON of muesli-cli), dropped or pasted in the
+    session. With "preview" it only says what would be filed.
     """
 
     def post(self, request, pk):
@@ -1073,7 +1175,7 @@ class AnarlogImportView(SpaceView):
         if len(markdown) > settings.SPACE_MAX_TEXT:
             return error(_("The text is too long."), 413)
 
-        meeting = anarlog.parse_export(
+        meeting = summary.parse(
             markdown, include_transcript=data.get("transcript") is True)
         if data.get("preview"):
             return json_response({
@@ -1090,75 +1192,6 @@ class AnarlogImportView(SpaceView):
         except IntegrityError:
             item = None  # the same meeting arrived at the same moment
         return json_response({"item": item and item.serialize()})
-
-
-class AnarlogHookSettingsView(SpaceView):
-    """Keeps the signing secret that anarlog shows once. It is never shown."""
-
-    def post(self, request):
-        data = self.body()
-        secret = data.get("secret")
-        if not isinstance(secret, basestring) or \
-                not secret.strip().startswith("whsec_") or len(secret) > 255:
-            return error(_("Copy the secret that starts with whsec_."))
-        self.space.anarlog_secret = secret.strip()
-        self.space.anarlog_transcripts = data.get("transcript") is True
-        self.space.save(update_fields=["anarlog_secret",
-                                       "anarlog_transcripts"])
-        self.log("anarlog_connected")
-        return json_response({"ok": True})
-
-
-class AnarlogHookView(View):
-    """
-    Signed events of anarlog: HMAC-SHA256 of the raw body with the secret.
-    Without a valid signature nothing is read.
-    """
-
-    @method_decorator(csrf_exempt)
-    def dispatch(self, request, *args, **kwargs):
-        return super(AnarlogHookView, self).dispatch(request, *args, **kwargs)
-
-    def post(self, request, hook_key):
-        space = get_object_or_404(Space, hook_key=hook_key)
-        if not space.anarlog_secret:
-            raise Http404
-        length = str(request.META.get("CONTENT_LENGTH") or 0)
-        if not length.isdigit() or int(length) > MAX_HOOK_BODY:
-            return error("too large", 413)
-
-        raw = request.body
-        expected = "sha256=" + hmac.new(
-            space.anarlog_secret.encode("utf-8"), raw,
-            hashlib.sha256).hexdigest()
-        received = request.META.get("HTTP_X_ANARLOG_SIGNATURE", "")
-        if not hmac.compare_digest(expected, str(received)):
-            return error("invalid signature", 401)
-
-        try:
-            event = json.loads(raw)
-            created = parse_datetime(event["created_at"])
-        except (ValueError, KeyError, TypeError):
-            return error("invalid event")
-        if created is None or created.tzinfo is None:
-            return error("invalid event")
-        if abs(now() - created) > MAX_HOOK_AGE:
-            return error("stale event")
-
-        if event.get("event") not in ("meeting.completed", "note.enhanced"):
-            return json_response({"ok": True})  # webhook.test
-        data = event.get("data")
-        meeting = anarlog.render_event(
-            data if isinstance(data, dict) else {},
-            include_transcript=space.anarlog_transcripts)
-        if meeting is not None:
-            session = space.open_session() or space.sessions.first()
-            try:
-                with transaction.atomic():
-                    file_meeting(space, session, meeting, u"anarlog")
-            except IntegrityError:
-                pass  # the same meeting arrived at the same moment
-        return json_response({"ok": True})
 
 
 # ------------------------------------------------- the claim of the space

@@ -1159,3 +1159,21 @@ msgstr "Trascinami per spostarlo."
 
 msgid "%(minutes)s min %(seconds)s s left"
 msgstr "restano %(minutes)s min %(seconds)s s"
+
+msgid "Make a new link? The old link stops working, and everyone needs the new one."
+msgstr "Fare un nuovo link? Il vecchio link smette di funzionare, e tutti hanno bisogno del nuovo."
+
+msgid "open its space"
+msgstr "apri il suo spazio"
+
+msgid "fold"
+msgstr "chiudi"
+
+msgid "Fold the people to a thin band. Drag the edge of the band to make the cameras bigger."
+msgstr "Chiude le persone in una banda sottile. Trascina il bordo della banda per rendere le telecamere più grandi."
+
+msgid "people"
+msgstr "persone"
+
+msgid "Show the people here and their cameras."
+msgstr "Mostra le persone qui e le loro telecamere."

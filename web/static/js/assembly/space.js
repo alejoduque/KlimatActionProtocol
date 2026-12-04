@@ -105,7 +105,16 @@
                 room: room,
                 name: this.name,
                 named: this.named,
+                userId: config.userId,
                 compact: true,
+                onColours: function () {
+                    if (_this.carets) {
+                        _this.carets.renderSoon();
+                    }
+                    if (_this.board && _this.board.recolourHands) {
+                        _this.board.recolourHands();
+                    }
+                },
                 onName: function (name) {
                     _this.setName(name);
                 },
@@ -190,6 +199,9 @@
                 },
                 onDoc: function (doc, session) {
                     _this.board.attach(doc, session);
+                    if (_this.carets) {
+                        _this.carets.attach(doc);
+                    }
                     if (_this.outline) {
                         _this.outline.sessionChanged();
                     }
@@ -278,6 +290,19 @@
                 }
             });
 
+            // each person's colour: a block where they write, a hand on the board
+            var colourOf = function (id) {
+                    return _this.presence.colourOf(id);
+                },
+                nameOf = function (id) {
+                    return _this.presence.name(id);
+                };
+            this.carets = new assembly.Carets({
+                room: room, root: $("claim-outline"), pad: this.pad,
+                colourOf: colourOf, nameOf: nameOf
+            });
+            this.board.bindHands({room: room, colourOf: colourOf, nameOf: nameOf});
+
             this.bindRoom();
             this.bindLayout();
             this.bindPage();
@@ -285,7 +310,7 @@
             this.bindChat();
             this.bindLibrary();
             this.bindPadHistory();
-            this.bindAnarlog();
+            this.bindSummary();
             this.refreshState().then(function () {
                 _this.loadChat(true);
                 _this.loadLibrary();
@@ -605,7 +630,7 @@
             if (this.config.canManage) {
                 $("rotate-link").hidden = false;
                 $("rotate-link").addEventListener("click", function () {
-                    if (!window.confirm(gettext("Make a new link? The old link stops working, and everyone needs the new one. An anarlog connection is not affected."))) {
+                    if (!window.confirm(gettext("Make a new link? The old link stops working, and everyone needs the new one."))) {
                         return;
                     }
                     _this.post(_this.urls.rotate).then(function (data) {
@@ -714,6 +739,8 @@
             var _this = this, panes = $("space-panes"), work = $("space-work"),
                 narrow = window.matchMedia ? window.matchMedia("(max-width: 860px)") : {matches: false};
 
+            this.bindStrip();
+
             this.chatSplit = new assembly.Split($("chat-handle"), {
                 name: "chat",
                 axis: "y",
@@ -776,6 +803,63 @@
             window.addEventListener("resize", function () {
                 _this.chatSplit.refit();
                 _this.workSplit.refit();
+                _this.stripSplit.refit();
+            });
+        },
+
+        // The people on the right: drag its edge to make the cameras bigger
+        // (wide, they make a gallery), double-click it or press "fold" to
+        // fold it to a thin band, and "people" to open it again. Only on a
+        // wide screen; on a phone the people are a band at the bottom.
+        bindStrip: function () {
+            var _this = this, page = document.documentElement, strip = $("live-strip"),
+                head = strip.querySelector(".strip-head");
+
+            var fold = document.createElement("button");
+            fold.type = "button";
+            fold.className = "link strip-collapse";
+            fold.textContent = gettext("fold") + " \u25b8";
+            fold.title = gettext("Fold the people to a thin band. Drag the edge of the band to make the cameras bigger.");
+            if (head) {
+                head.appendChild(fold);
+            }
+            var unfold = document.createElement("button");
+            unfold.type = "button";
+            unfold.className = "strip-expand";
+            unfold.textContent = "\u25be " + gettext("people");  // turned: it points left
+            unfold.title = gettext("Show the people here and their cameras.");
+            unfold.hidden = true;
+            strip.appendChild(unfold);
+
+            this.stripSplit = new assembly.Split($("strip-split"), {
+                name: "people",
+                axis: "x",
+                grow: -1,
+                min: 150,
+                max: function () {
+                    return Math.max(200, Math.round(window.innerWidth * 0.7));
+                },
+                initial: function () {
+                    return 168;
+                },
+                apply: function (size, folded) {
+                    page.style.setProperty("--strip-width", (folded ? 36 : size) + "px");
+                    document.body.classList.toggle("strip-folded", folded);
+                    unfold.hidden = !folded;
+                    fold.setAttribute("aria-expanded", !folded);
+                    if (_this.workSplit) {
+                        _this.workSplit.refit();
+                    }
+                    if (_this.carets) {
+                        _this.carets.renderSoon();
+                    }
+                }
+            });
+            fold.addEventListener("click", function () {
+                _this.stripSplit.setFolded(true);
+            });
+            unfold.addEventListener("click", function () {
+                _this.stripSplit.setFolded(false);
             });
         },
 
@@ -928,8 +1012,6 @@
             $("space-usage").textContent = interpolate(gettext("%(used)s of %(max)s"), {
                 used: formatSize(state.usedBytes || 0), max: formatSize(state.maxBytes || 0)
             }, true);
-            $("anarlog-hook-state").textContent = state.anarlogHook
-                ? gettext("connected") : gettext("not connected");
             this.renderMeetings();
         },
 
@@ -1013,7 +1095,9 @@
         dueMeeting: function () {
             var soon = Date.now() + 60 * 60 * 1000;
             return (this.state.meetings || []).filter(function (meeting) {
-                return !meeting.session && new Date(meeting.starts_at).getTime() <= soon &&
+                // a meeting with a space of its own starts there, not here
+                return !meeting.session && !meeting.branch &&
+                    new Date(meeting.starts_at).getTime() <= soon &&
                     new Date(meeting.ends_at).getTime() >= Date.now();
             })[0] || null;
         },
@@ -1046,6 +1130,13 @@
                 ics.href = meeting.ics;
                 ics.title = gettext("For other calendars: Apple, Outlook, Thunderbird…");
                 row.appendChild(ics);
+                if (meeting.branch) {
+                    row.appendChild(document.createTextNode(" :: "));
+                    var open = el("a", "meeting-branch", gettext("open its space") + " →");
+                    open.href = meeting.branch.url;
+                    open.title = meeting.branch.name;
+                    row.appendChild(open);
+                }
                 if (meeting.session) {
                     row.appendChild(document.createTextNode(" :: " + gettext("held")));
                 } else {
@@ -1106,7 +1197,7 @@
                 ? gettext("I stopped taking notes") : gettext("I'm taking notes");
             $("notes-toggle").setAttribute("aria-pressed", this.takingNotes);
             $("notes-need-session").hidden = !!current;
-            $("anarlog-import").disabled = !selected;
+            $("summary-import").disabled = !selected;
         },
 
         // ------------------------------------------------------------- cards
@@ -2139,7 +2230,7 @@
                 }).catch(this.fail.bind(this));
         },
 
-        // ----------------------------------------------------------- anarlog
+        // ------------------------------------------- meeting summaries (Muesli)
 
         isTakingNotes: function (id) {
             return id === "me" ? this.takingNotes : !!this.noteTakers[id];
@@ -2198,14 +2289,14 @@
             }
         },
 
-        bindAnarlog: function () {
-            var _this = this, input = $("anarlog-markdown");
+        bindSummary: function () {
+            var _this = this, input = $("summary-text");
 
             $("notes-toggle").addEventListener("click", this.toggleTakingNotes.bind(this));
-            $("anarlog-transcript").addEventListener("change", this.previewAnarlog.bind(this));
+            $("summary-transcript").addEventListener("change", this.previewSummary.bind(this));
             input.addEventListener("input", function () {
                 clearTimeout(_this.timers.preview);
-                _this.timers.preview = setTimeout(_this.previewAnarlog.bind(_this), 400);
+                _this.timers.preview = setTimeout(_this.previewSummary.bind(_this), 400);
             });
 
             function readFile(file) {
@@ -2215,16 +2306,16 @@
                 var reader = new FileReader();
                 reader.onload = function () {
                     input.value = reader.result;
-                    _this.previewAnarlog();
+                    _this.previewSummary();
                 };
                 reader.readAsText(file);
             }
 
-            $("anarlog-file").addEventListener("change", function (event) {
+            $("summary-file").addEventListener("change", function (event) {
                 readFile(event.target.files[0]);
                 event.target.value = "";
             });
-            var zone = $("anarlog-drop");
+            var zone = $("summary-drop");
             zone.addEventListener("dragover", function (event) {
                 if (hasFiles(event)) {
                     event.preventDefault();
@@ -2238,50 +2329,38 @@
                 }
             });
 
-            $("anarlog-import").addEventListener("click", function () {
+            $("summary-import").addEventListener("click", function () {
                 if (!_this.sessionId || !input.value.trim()) {
                     return;
                 }
-                _this.post(_this.urlFor("anarlogImport", _this.sessionId), {
+                _this.post(_this.urlFor("summaryImport", _this.sessionId), {
                     markdown: input.value,
-                    transcript: $("anarlog-transcript").checked
+                    transcript: $("summary-transcript").checked
                 }).then(function () {
                     input.value = "";
-                    $("anarlog-preview").textContent = "";
-                    $("anarlog-transcript-line").hidden = true;
+                    $("summary-preview").textContent = "";
+                    $("summary-transcript-line").hidden = true;
                     _this.notify(gettext("The summary is in this session."));
                     _this.announce("library");
                     _this.loadLibrary();
                 }).catch(_this.fail.bind(_this));
             });
-
-            $("anarlog-hook-url").value = this.config.hookUrl;
-            $("anarlog-hook-save").addEventListener("click", function () {
-                _this.post(_this.urls.anarlogSettings, {
-                    secret: $("anarlog-hook-secret").value,
-                    transcript: $("anarlog-hook-transcript").checked
-                }).then(function () {
-                    $("anarlog-hook-secret").value = "";
-                    _this.notify(gettext("Anarlog is connected. Click Test in anarlog to check."));
-                    _this.refreshState();
-                }).catch(_this.fail.bind(_this));
-            });
         },
 
-        previewAnarlog: function () {
-            var input = $("anarlog-markdown"), preview = $("anarlog-preview");
+        previewSummary: function () {
+            var input = $("summary-text"), preview = $("summary-preview");
             if (!this.sessionId || !input.value.trim()) {
                 preview.textContent = "";
-                $("anarlog-transcript-line").hidden = true;
+                $("summary-transcript-line").hidden = true;
                 return;
             }
-            this.post(this.urlFor("anarlogImport", this.sessionId), {
+            this.post(this.urlFor("summaryImport", this.sessionId), {
                 markdown: input.value,
-                transcript: $("anarlog-transcript").checked,
+                transcript: $("summary-transcript").checked,
                 preview: true
             }).then(function (data) {
                 preview.innerHTML = data.html;  // made safe by render_markdown
-                $("anarlog-transcript-line").hidden = !data.hasTranscript;
+                $("summary-transcript-line").hidden = !data.hasTranscript;
             }).catch(this.fail.bind(this));
         }
     };

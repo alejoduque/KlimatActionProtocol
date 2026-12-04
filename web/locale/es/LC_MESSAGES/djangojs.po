@@ -1156,3 +1156,21 @@ msgstr "Arrástrame para moverlo."
 
 msgid "%(minutes)s min %(seconds)s s left"
 msgstr "quedan %(minutes)s min %(seconds)s s"
+
+msgid "Make a new link? The old link stops working, and everyone needs the new one."
+msgstr "¿Hacer un enlace nuevo? El enlace viejo deja de funcionar, y todas las personas necesitan el nuevo."
+
+msgid "open its space"
+msgstr "abrir su espacio"
+
+msgid "fold"
+msgstr "plegar"
+
+msgid "Fold the people to a thin band. Drag the edge of the band to make the cameras bigger."
+msgstr "Pliega las personas en una banda delgada. Arrastra el borde de la banda para hacer las cámaras más grandes."
+
+msgid "people"
+msgstr "personas"
+
+msgid "Show the people here and their cameras."
+msgstr "Muestra a las personas de aquí y sus cámaras."

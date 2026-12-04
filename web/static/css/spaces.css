@@ -34,7 +34,7 @@
 
 @media (min-width: 861px) {
     #space-page header.container {
-        margin-right: 168px;  /* the people strip */
+        margin-right: var(--strip-width, 168px);  /* the people strip */
     }
 
     #space-page .live-strip {
@@ -53,7 +53,7 @@
 
 @media (min-width: 861px) {
     .space {
-        margin-right: 176px;  /* the people strip of live.css */
+        margin-right: calc(var(--strip-width, 168px) + 8px);  /* the people strip of live.css */
     }
 }
 
@@ -167,9 +167,9 @@
     display: none;
 }
 
-/* ------------------------------------------------------------- anarlog */
+/* ------------------------------------------------- meeting summaries */
 
-.anarlog {
+.summary-import {
     border-top: 1px solid var(--ink);
     border-bottom: 1px solid var(--ink);
     padding: 4px 0;
@@ -177,15 +177,15 @@
     font-size: 14px;
 }
 
-.anarlog summary {
+.summary-import summary {
     cursor: pointer;
 }
 
-.anarlog-steps li {
+.summary-steps li {
     margin-bottom: 10px;
 }
 
-.anarlog code {
+.summary-import code {
     display: block;
     background: var(--soft);
     padding: 4px 6px;
@@ -245,7 +245,7 @@
     font-size: 12px;
 }
 
-.anarlog-drop {
+.summary-drop {
     border: 1px dashed var(--ink);
     padding: 6px;
     margin: 4px 0;
@@ -1532,6 +1532,7 @@
 /* -------------------------------- the claim and its reasons (outline.js) */
 
 .claim-outline {
+    position: relative;  /* the carets of carets.js */
     flex: 1;
     min-height: 0;
     overflow-y: auto;
@@ -1940,7 +1941,7 @@
 }
 
 .space-menu-panel .meetings,
-.space-menu-panel .anarlog {
+.space-menu-panel .summary-import {
     width: 100%;
     margin: 4px 0 0;
     border-top: 1px solid var(--ink);
@@ -2155,4 +2156,207 @@
 
 .claim-other .claim-row {
     margin-top: 4px;
+}
+
+/* ------------------------------------- the edge of the people strip */
+
+.strip-split,
+.strip-expand,
+.live-strip button.strip-collapse {
+    display: none;
+}
+
+@media (min-width: 861px) {
+    /* over the left edge of the strip (live.css), the whole height */
+    .strip-split {
+        display: block;
+        position: fixed;
+        top: 0;
+        bottom: 0;
+        right: calc(var(--strip-width, 168px) - 5px);
+        width: 10px;
+        z-index: 9999999;
+        cursor: col-resize;
+        touch-action: none;
+    }
+
+    .strip-split:hover::after,
+    .strip-split:focus::after {
+        content: "";
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        left: 4px;
+        border-left: 2px dotted var(--ink);
+    }
+
+    .strip-split:focus {
+        outline: none;
+    }
+
+    .live-strip button.strip-collapse {
+        display: inline;
+        margin-left: auto;
+        padding: 0;
+    }
+
+    /* folded: a thin band with one button */
+    .strip-folded .live-strip {
+        padding: 8px 0;
+        overflow: hidden;
+    }
+
+    .strip-folded .live-strip > :not(.strip-expand) {
+        display: none;
+    }
+
+    .strip-folded .live-strip .strip-expand:not([hidden]) {
+        display: block;
+        width: 100%;
+        padding: 8px 0;
+        border: 0;
+        background: var(--paper);
+        color: var(--ink);
+        font-size: 13px;
+        writing-mode: vertical-rl;
+        cursor: pointer;
+    }
+
+    .strip-folded .live-strip .strip-expand:hover {
+        background: var(--ink);
+        color: var(--paper);
+    }
+
+    .strip-folded .strip-split {
+        cursor: pointer;
+    }
+}
+
+/* -------------------------- each person's caret in the notes (carets.js) */
+
+.caret-layer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+    z-index: 3;
+    /* the letters stay black under the blocks */
+    mix-blend-mode: multiply;
+}
+
+.caret-mirror {
+    position: absolute;
+    top: 0;
+    left: -9999px;
+    visibility: hidden;
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+    word-wrap: break-word;
+}
+
+/* a block over the character, in the colour of the person */
+.caret-block {
+    position: absolute;
+    background: var(--person);
+}
+
+.caret-block.is-blinking {
+    animation: caret-blink 1.06s steps(1) infinite;
+}
+
+@keyframes caret-blink {
+    50% { opacity: 0; }
+}
+
+.caret-name {
+    position: absolute;
+    bottom: 100%;
+    left: 0;
+    padding: 0 3px;
+    font-size: 11px;
+    line-height: 1.4;
+    white-space: nowrap;
+    background: var(--person);
+    color: var(--ink);
+    opacity: 0;
+    transition: opacity 0.4s;
+}
+
+.caret-block.is-fresh .caret-name {
+    opacity: 1;
+}
+
+/* your own prompt is your block: the thin caret of the browser goes */
+.space textarea.has-block-caret {
+    caret-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .caret-block.is-blinking {
+        animation: none;
+    }
+}
+
+/* --------------------------- the hands of the others on the board */
+
+.board-hands {
+    position: absolute;
+    top: 0;
+    left: 0;
+    pointer-events: none;
+    z-index: 4;
+}
+
+.board-hand {
+    position: absolute;
+    /* the same size at every zoom; the finger points at the place */
+    transform: scale(calc(1 / var(--board-zoom, 1))) translate(-6px, -1px);
+    transform-origin: 0 0;
+    transition: left 0.08s linear, top 0.08s linear;
+}
+
+.board-hand .hand-icon {
+    display: block;
+    width: 19px;
+    height: 19px;
+    filter: drop-shadow(1px 0 0 var(--ink)) drop-shadow(-1px 0 0 var(--ink))
+            drop-shadow(0 1px 0 var(--ink)) drop-shadow(0 -1px 0 var(--ink));
+}
+
+.board-hand .hand-icon rect {
+    fill: var(--person);
+}
+
+.board-hand-name {
+    position: absolute;
+    top: 19px;
+    left: 12px;
+    padding: 0 3px;
+    font-size: 11px;
+    white-space: nowrap;
+    background: var(--person);
+    border: 1px solid var(--ink);
+}
+
+/* ---------------------------------------- a branch and its main space */
+
+.space-parent {
+    flex: 0 0 100%;
+    font-size: 13px;
+}
+
+.meeting-branch {
+    font-weight: bold;
+}
+
+.group-branch {
+    color: var(--meta);
+}
+
+.space-door input[type="password"],
+.space-door input[name="name"] {
+    width: 100%;
+    max-width: 320px;
 }

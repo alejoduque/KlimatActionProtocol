@@ -6,7 +6,7 @@
 
 {% block extra-meta %}
     {{ block.super }}
-    <link rel="stylesheet" href="{% static "css/live.css" %}?v=19" />
+    <link rel="stylesheet" href="{% static "css/live.css" %}?v=20" />
 {% endblock %}
 
 {% block content %}
@@ -128,7 +128,8 @@
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/ascii.js" %}"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/room.js" %}?v=4"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/devices.js" %}?v=1"></script>
-<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/presence.js" %}?v=5"></script>
+<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/colours.js" %}?v=1"></script>
+<script type="text/javascript" charset="utf-8" src="{% static "js/assembly/presence.js" %}?v=6"></script>
 <script type="text/javascript" charset="utf-8" src="{% static "js/assembly/live.js" %}?v=11"></script>
 <script type="text/javascript">
     arguman.editMode = {{ edit_mode|yesno:"true,false" }};

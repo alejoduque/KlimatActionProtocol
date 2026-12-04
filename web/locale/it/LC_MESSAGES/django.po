@@ -2101,3 +2101,72 @@ msgstr "Chiudi questa riunione: le sue note restano come sono, e la prossima ini
 
 msgid "end the meeting"
 msgstr "chiudi la riunione"
+
+msgid "meeting summaries with Muesli"
+msgstr "riassunti delle riunioni con Muesli"
+
+msgid "<a href=\"https://muesli.works\" target=\"_blank\" rel=\"noopener noreferrer\">Muesli</a> is free software for a Mac with Apple Silicon (macOS 14.2 or newer). It records the sound of your computer and writes the words on your computer, without a bot in the call. KLAP cannot start it or see it. KLAP only receives the summary, when you give it."
+msgstr "<a href=\"https://muesli.works\" target=\"_blank\" rel=\"noopener noreferrer\">Muesli</a> è un software libero per un Mac con Apple Silicon (macOS 14.2 o più recente). Registra il suono del tuo computer e scrive le parole sul tuo computer, senza un bot nella chiamata. KLAP non può avviarlo né vederlo. KLAP riceve solo il riassunto, quando lo dai tu."
+
+msgid "Get <a href=\"https://github.com/Muesli-HQ/muesli/releases\" target=\"_blank\" rel=\"noopener noreferrer\">Muesli</a>, or in the Terminal:"
+msgstr "Scarica <a href=\"https://github.com/Muesli-HQ/muesli/releases\" target=\"_blank\" rel=\"noopener noreferrer\">Muesli</a>, oppure nel Terminale:"
+
+msgid "For the summary, choose a local model (Ollama or LM Studio) if nothing should leave your computer. Check in a test call that it hears the other people, not only you."
+msgstr "Per il riassunto, scegli un modello locale (Ollama o LM Studio) se niente deve uscire dal tuo computer. Verifica in una chiamata di prova che senta le altre persone, non solo te."
+
+msgid "In Muesli, export the meeting as Markdown, and drop the file here or paste the text. Or paste what its command line gives:"
+msgstr "In Muesli, esporta la riunione come Markdown, poi trascina qui il file o incolla il testo. Oppure incolla quello che dà la sua riga di comando:"
+
+msgid "the file of the summary"
+msgstr "il file del riassunto"
+
+msgid "or paste the summary here"
+msgstr "oppure incolla qui il riassunto"
+
+msgid "the text of the summary"
+msgstr "il testo del riassunto"
+
+msgid "the main space"
+msgstr "lo spazio principale"
+
+msgid "main space"
+msgstr "spazio principale"
+
+msgid "the edge of the people: drag it, or use the arrow keys; double-click folds it"
+msgstr "il bordo delle persone: trascinalo o usa le frecce; doppio clic lo chiude"
+
+msgid "Drag to make the cameras bigger or smaller. Double-click to fold."
+msgstr "Trascina per rendere le telecamere più grandi o più piccole. Doppio clic per chiudere."
+
+msgid "came in with the password of the group"
+msgstr "è entrato con la password del gruppo"
+
+msgid "made the space of a planned meeting"
+msgstr "ha creato lo spazio di una riunione pianificata"
+
+msgid "You are in the group. It has no main space yet."
+msgstr "Sei nel gruppo. Non ha ancora uno spazio principale."
+
+msgid "the spaces of the group"
+msgstr "gli spazi del gruppo"
+
+msgid "Give the password of the group. Then this browser is in the group, with your own name, and you go to its main space."
+msgstr "Scrivi la password del gruppo. Così questo browser entra nel gruppo, con il tuo nome, e vai al suo spazio principale."
+
+msgid "Your name"
+msgstr "Il tuo nome"
+
+msgid "Everyone in the space sees it. You can give it later too."
+msgstr "Tutte le persone nello spazio lo vedono. Puoi darlo anche dopo."
+
+msgid "Password"
+msgstr "Password"
+
+msgid "Enter"
+msgstr "Entra"
+
+msgid "Too many wrong passwords from this address. Wait ten minutes, then try again."
+msgstr "Troppe password sbagliate da questo indirizzo. Aspetta dieci minuti, poi riprova."
+
+msgid "This is not the password."
+msgstr "Questa non è la password."

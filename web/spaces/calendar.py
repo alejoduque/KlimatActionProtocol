@@ -67,11 +67,13 @@ def event(meeting, url, host):
 
 
 def ics(meetings, name, url, host):
+    """url is the address of the space, or a function that gives the
+    address of each meeting (a meeting can have a space of its own)."""
     lines = [u"BEGIN:VCALENDAR", u"VERSION:2.0", u"PRODID:%s" % PRODID,
              u"CALSCALE:GREGORIAN", u"METHOD:PUBLISH",
              u"X-WR-CALNAME:%s" % escape(name)]
     for meeting in meetings:
-        lines += event(meeting, url, host)
+        lines += event(meeting, url(meeting) if callable(url) else url, host)
     lines.append(u"END:VCALENDAR")
     return b"\r\n".join(fold(line) for line in lines) + b"\r\n"
 
